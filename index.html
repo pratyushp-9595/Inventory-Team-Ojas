@@ -355,13 +355,6 @@
         <span class="badge">SECURE</span>
       </div>
 
-      <div class="info-msg" id="session-info-msg" style="display:none; align-items:center; gap:0.5rem; background:rgba(181, 141, 61, 0.15); border:1px solid rgba(181, 141, 61, 0.4); border-radius:var(--radius-sharp); padding:0.6rem 0.85rem; font-size:0.8rem; color:var(--color-gold-bright); margin-bottom:1.2rem; line-height:1.4;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span id="session-info-text">Session notification.</span>
-      </div>
-
       <div class="error-msg" id="error-msg">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="10" cy="10" r="9"/><line x1="10" y1="6" x2="10" y2="10"/><circle cx="10" cy="14" r="0.5" fill="currentColor"/>
@@ -418,8 +411,6 @@
   if (existingRole && existingUser) {
     if (existingRole === 'member') {
       window.location.href = 'dashboard.html';
-    } else if (existingRole === 'examinee') {
-      window.location.href = 'exam.html';
     }
   }
 
@@ -450,17 +441,6 @@
     errorBox.classList.add('visible');
   }
 
-  // Parse session expiry parameters
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('reason') === 'time_expired') {
-    const infoBox = document.getElementById('session-info-msg');
-    const infoTxt = document.getElementById('session-info-text');
-    if (infoBox && infoTxt) {
-      infoTxt.textContent = 'Examination time has expired. Your responses were automatically submitted and your session has ended.';
-      infoBox.style.display = 'flex';
-    }
-  }
-
   function getSupabase() {
     if (typeof supabaseClient !== 'undefined' && supabaseClient) return supabaseClient;
     if (typeof window.supabaseClient !== 'undefined' && window.supabaseClient) return window.supabaseClient;
@@ -474,7 +454,7 @@
     const entry = {
       id: 'log_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
       username: username,
-      role: role,
+      role: role || 'Team Member',
       status: 'AUTHENTICATED',
       timestamp: timestamp
     };
@@ -499,7 +479,7 @@
       try {
         client.from('login_logs').insert([{
           username: username,
-          role: role,
+          role: role || 'Team Member',
           status: 'AUTHENTICATED',
           created_at: timestamp
         }]).then(() => {}).catch(() => {});
@@ -512,7 +492,7 @@
           system: '__AUDIT_SYSTEM__',
           subsystem: username,
           quantity: 1,
-          status: role,
+          status: role || 'Team Member',
           location: 'PORTAL_LOGIN',
           condition: 'AUTHENTICATED',
           notes: JSON.stringify(entry),
@@ -541,9 +521,8 @@
 
     const userLower  = rawUser.toLowerCase();
     const teamUsers  = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.users) ? SITE_CONFIG.users : {};
-    const candidates = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.candidates) ? SITE_CONFIG.candidates : {};
 
-    // ── 1. Check Team Member Whitelist (Access to everything) ──────────
+    // ── Check Team Member Whitelist ──────────────────────────
     const matchedMemberKey = Object.keys(teamUsers).find(k => k.toLowerCase() === userLower);
     if (matchedMemberKey && teamUsers[matchedMemberKey] === pass) {
       localStorage.setItem('ojas_access', 'member');
@@ -559,117 +538,7 @@
       return;
     }
 
-    // ── 2. Check Candidate / Examinee Whitelist ────────────────────────
-    let isCandidate = false;
-    let candidateUsername = rawUser;
-
-    // Check config.js candidate whitelist
-    const matchedCandidateKey = Object.keys(candidates).find(k => k.toLowerCase() === userLower);
-    if (matchedCandidateKey) {
-      const candEntry = candidates[matchedCandidateKey];
-      const expectedPass = (typeof candEntry === 'object' && candEntry !== null) 
-        ? (candEntry.password || candEntry.pass) 
-        : candEntry;
-      if (String(expectedPass) === String(pass)) {
-        isCandidate = true;
-        candidateUsername = matchedCandidateKey;
-      }
-    }
-
-    // Also check Supabase exam_candidates table if available
-    const client = getSupabase();
-    if (!isCandidate && client) {
-      try {
-        const { data, error } = await client
-          .from('exam_candidates')
-          .select('*')
-          .ilike('username', rawUser)
-          .single();
-
-        if (data && data.password === pass) {
-          isCandidate = true;
-          candidateUsername = data.username;
-        }
-      } catch (err) {
-        console.warn('Candidate database check failed:', err);
-      }
-    }
-
-    if (isCandidate) {
-      // ── Enforce Single Submission Rule ──────────────────────────────
-      const cUserLower = candidateUsername.toLowerCase();
-      let isResumed = localStorage.getItem(`ojas_resumed_${cUserLower}`) === 'true';
-      let hasSubmitted = localStorage.getItem(`ojas_submitted_${cUserLower}`) === 'true';
-
-      // Check Supabase cloud status to prevent cross-device retakes
-      if (client) {
-        // 1. Dedicated exam_submissions check
-        try {
-          const { data: dedicatedData } = await client
-            .from('exam_submissions')
-            .select('id, created_at, status')
-            .ilike('username', candidateUsername);
-
-          if (dedicatedData && dedicatedData.length > 0) {
-            const rec = dedicatedData[0];
-            if (rec.status === 'Resumed') {
-              isResumed = true;
-              localStorage.setItem(`ojas_resumed_${cUserLower}`, 'true');
-              localStorage.removeItem(`ojas_submitted_${cUserLower}`);
-            } else {
-              hasSubmitted = true;
-              localStorage.setItem(`ojas_submitted_${cUserLower}`, 'true');
-            }
-          }
-        } catch (err) {}
-
-        // 2. Cloud sync fallback check
-        try {
-          const { data: cloudItems } = await client
-            .from('items')
-            .select('id, status, notes')
-            .eq('system', '__EXAM_SYSTEM__')
-            .eq('subsystem', cUserLower);
-
-          if (cloudItems && cloudItems.length > 0) {
-            const item = cloudItems[0];
-            if (item.status === 'Resumed') {
-              isResumed = true;
-              localStorage.setItem(`ojas_resumed_${cUserLower}`, 'true');
-              localStorage.removeItem(`ojas_submitted_${cUserLower}`);
-            } else {
-              hasSubmitted = true;
-              localStorage.setItem(`ojas_submitted_${cUserLower}`, 'true');
-              if (item.notes) {
-                try { localStorage.setItem(`ojas_submission_${cUserLower}`, item.notes); } catch (e) {}
-              }
-            }
-          }
-        } catch (err) {}
-      }
-
-      if (hasSubmitted && !isResumed) {
-        loginBtn.disabled = false;
-        loginBtn.textContent = 'Sign In';
-        showError('This candidate account has already submitted the examination. Multiple attempts are strictly prohibited unless unlocked by a team lead.');
-        return;
-      }
-
-      // Valid examinee: route strictly to exam portal
-      localStorage.setItem('ojas_access', 'examinee');
-      sessionStorage.setItem('logged_in_user', candidateUsername);
-      sessionStorage.setItem('login_time', Date.now().toString());
-
-      loginBtn.textContent = 'Entering Exam Portal...';
-      try {
-        await recordLoginEvent(candidateUsername, 'Candidate');
-      } catch (e) {}
-
-      window.location.href = 'exam.html';
-      return;
-    }
-
-    // ── 3. Unrecognized Credentials ──────────────────────────────────
+    // ── Unrecognized Credentials ─────────────────────────────
     loginBtn.disabled = false;
     loginBtn.textContent = 'Sign In';
     showError('Invalid username or password. Please verify your credentials.');

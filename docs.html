@@ -9,7 +9,7 @@
   <script>
     const accessRole = localStorage.getItem('ojas_access');
     if (accessRole !== 'member') {
-      window.location.replace(accessRole === 'examinee' ? 'exam.html' : 'index.html');
+      window.location.replace('index.html');
     }
   </script>
 
@@ -214,7 +214,6 @@
       <a href="restocking.html" class="nav-link-btn">Restocking</a>
       <a href="docs.html" class="nav-link-btn active">Docs Vault</a>
       <a href="handbook.html" class="nav-link-btn">Handbook</a>
-      <a href="exam-admin.html" class="nav-link-btn">Exam Portal</a>
     </nav>
 
     <div class="user-pill">

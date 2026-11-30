@@ -9,7 +9,7 @@
   <script>
     const accessRole = localStorage.getItem('ojas_access');
     if (accessRole !== 'member') {
-      window.location.replace(accessRole === 'examinee' ? 'exam.html' : 'index.html');
+      window.location.replace('index.html');
     }
   </script>
 
@@ -384,7 +384,6 @@
       <a href="restocking.html" class="nav-link-btn">Restocking</a>
       <a href="docs.html" class="nav-link-btn">Docs Vault</a>
       <a href="handbook.html" class="nav-link-btn">Handbook</a>
-      <a href="exam-admin.html" class="nav-link-btn">Exam Portal</a>
     </nav>
     <div class="user-pill">
       <div class="user-pill-dot"></div>
@@ -431,16 +430,6 @@
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
         </svg>
         OJAS HANDBOOK
-      </a>
-      <a href="exam-admin.html" class="racing-btn-secondary">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-          <line x1="16" y1="13" x2="8" y2="13"/>
-          <line x1="16" y1="17" x2="8" y2="17"/>
-          <polyline points="10 9 9 9 8 9"/>
-        </svg>
-        EXAMINATION PORTAL
       </a>
     </div>
   </div>
@@ -773,9 +762,7 @@
 
     let html = '';
     displayLogs.forEach(entry => {
-      const isMember = (entry.role || '').toLowerCase().includes('member');
-      const badgeClass = isMember ? 'status-ok' : 'status-ordered';
-      const roleText = isMember ? 'TEAM MEMBER' : 'CANDIDATE';
+      const roleText = (entry.role || 'TEAM MEMBER').toUpperCase();
       const userDisplay = escapeHtml(entry.username || 'Operator');
       const timeAgo = formatRelativeTime(entry.timestamp);
       const exactTime = formatExactTime(entry.timestamp);
@@ -790,7 +777,7 @@
               </svg>
               <strong>${userDisplay}</strong>
             </span>
-            <span class="feed-badge ${badgeClass}">${roleText}</span>
+            <span class="feed-badge status-ok">${roleText}</span>
           </div>
           <div class="feed-details-row">
             <span class="feed-details-left" style="font-family:var(--font-mono); font-size:0.73rem; color:#8f9cb3;">
@@ -1054,7 +1041,7 @@
 
         if (error) throw error;
         if (data && data.length > 0) {
-          const items = data.filter(raw => raw.system !== '__EXAM_SYSTEM__' && raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
+          const items = data.filter(raw => raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
           renderInventoryFeed(items);
           renderRestockingFeed(items);
           return;
@@ -1065,7 +1052,7 @@
     }
 
     // Fallback: render local items
-    const fallbackItems = localRawItems.filter(raw => raw.system !== '__EXAM_SYSTEM__' && raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
+    const fallbackItems = localRawItems.filter(raw => raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
     renderInventoryFeed(fallbackItems);
     renderRestockingFeed(fallbackItems);
   }

@@ -44,25 +44,26 @@ const SITE_CONFIG = {
     // "john":  "John#Pass1",
   },
 
-  // ─── CANDIDATE / EXAMINEE WHITELIST ──────────────────────
-  // Whitelist examinees who take the technical recruitment exam here.
-  // Candidates can ONLY access the Examination Portal (exam.html).
-  // Format: "username": "password"
-  // Usernames are case-insensitive.
-  candidates: {
-    "candidate1": "ojas@candidate1",
-    "candidate2": "ojas@candidate2",
-    "applicant":  "ojas@2026",
-    "testuser":   "test@123",
-    "rahul":"rahul@2026"
-    // Add new examinees manually below:
-    // "rahul2026": "ojas@2026",
-  },
-
-  // ─── DEFAULT EXAM CONFIGURATION ──────────────────────────
-  examConfig: {
-    title: "Formula Student Electric Engineering Recruitment Exam",
-    durationMinutes: 45
+  // ─── OFFICIAL COMPETITION RULEBOOKS ──────────────────────
+  // Configure hosted rulebook webpages and PDF download links here.
+  // Team leads can edit the URLs below to link directly to the hosted webpages.
+  rulebooks: {
+    fsg: {
+      title: "FSG Rulebook",
+      competition: "Formula Student Germany",
+      season: "Season 2025 / 2026",
+      description: "Formula Student Germany official technical regulations, EV tractive system rules, driverless autonomous standards, and structural SES compliance.",
+      webpageUrl: "https://www.formulastudent.de/events/rules/",
+      pdfUrl: "https://www.formulastudent.de/events/rules/"
+    },
+    formulaBharat: {
+      title: "Formula Bharat Rulebook",
+      competition: "Formula Bharat Electric",
+      season: "Season 2025 / 2026",
+      description: "Formula Bharat official technical regulations, EV powertrain safety standards, accumulator container rules, and SES structural templates.",
+      webpageUrl: "https://www.formulabharat.com/downloads/",
+      pdfUrl: "https://www.formulabharat.com/downloads/"
+    }
   },
 
   // ─── SESSION ─────────────────────────────────────────────

@@ -172,7 +172,13 @@
   min-width: 0; /* Prevents flexbox overflow */
 }
 
-/* ── Static Rulebook Section ───────────────────────────────── */
+/* ── Static Rulebooks Section ───────────────────────────────── */
+.rulebooks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1.2rem;
+}
+
 .rulebook-static-card {
   background: linear-gradient(135deg, rgba(17, 20, 28, 0.95) 0%, rgba(12, 14, 20, 0.98) 100%);
   border: 1px solid var(--color-border-subtle);
@@ -182,6 +188,9 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .rulebook-static-card::after {
@@ -197,16 +206,18 @@
 
 .rulebook-header-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1.2rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  width: 100%;
 }
 
 .rulebook-meta-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  width: 100%;
 }
 
 .rulebook-eyebrow {
@@ -223,7 +234,7 @@
 
 .rulebook-title {
   font-family: var(--font-racing);
-  font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -238,6 +249,90 @@
   max-width: 650px;
   line-height: 1.5;
   margin-top: 0.2rem;
+}
+
+.rulebook-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  width: 100%;
+}
+
+.btn-rulebook-web {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-racing);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #08090c;
+  background: var(--color-gold-primary);
+  border: 1px solid var(--color-gold-bright);
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--radius-sharp);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  box-shadow: 0 4px 15px rgba(181, 141, 61, 0.25);
+}
+
+.btn-rulebook-web:hover {
+  background: var(--color-gold-bright);
+  color: #000000;
+  box-shadow: 0 6px 20px rgba(212, 168, 67, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-rulebook-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-racing);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-main);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--color-border-subtle);
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sharp);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-rulebook-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--color-gold-primary);
+  color: var(--color-gold-bright);
+}
+
+.btn-rulebook-config {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sharp);
+  transition: all 0.15s ease;
+}
+
+.btn-rulebook-config:hover {
+  color: var(--color-gold-bright);
+  background: rgba(181, 141, 61, 0.1);
+  border-color: rgba(181, 141, 61, 0.3);
 }
 
 .btn-rulebook-download {

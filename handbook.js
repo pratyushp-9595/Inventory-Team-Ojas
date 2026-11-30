@@ -17,8 +17,9 @@
     'Vehicle Dynamics',
     'Powertrain',
     'Aerodynamics',
-    'Chassis',
+    'Structures',
     'Electrical',
+    'Autonomous',
     'Extras'
   ];
 
@@ -111,7 +112,7 @@
     },
     {
       id: 'fb-ch-1',
-      department: 'Chassis',
+      department: 'Structures',
       task_number: 1,
       title: 'Tubular Spaceframe Torsional Rigidity FEA',
       questions: '1. Formulate the boundary conditions and torque couple application for torsional stiffness testing.\n2. What is the target torsional rigidity (Nm/degree) relative to the roll stiffness of suspension?\n3. Perform beam element vs shell element correlation in SolidWorks / ANSYS Mechanical.',
@@ -120,7 +121,7 @@
     },
     {
       id: 'fb-ch-2',
-      department: 'Chassis',
+      department: 'Structures',
       task_number: 2,
       title: 'Impact Attenuator Structural Testing & SES Validation',
       questions: '1. Review the Structural Equivalency Spreadsheet (SES) requirements for front bulkhead.\n2. Calculate the average and peak deceleration during a 7 m/s impact with a 300kg total test vehicle mass.\n3. Present test coupon crush energy absorption curves.',
@@ -129,7 +130,7 @@
     },
     {
       id: 'fb-ch-3',
-      department: 'Chassis',
+      department: 'Structures',
       task_number: 3,
       title: 'Carbon Fiber Monocoque Laminate Schedule & Sandwich Core',
       questions: '1. Determine the ply layup schedule (0/90, ±45 biaxial) and prepreg cure cycle.\n2. Calculate shear strength of Rohacell / Nomex honeycomb core under 3-point bend test.\n3. Detail hard-point suspension mounting insert pull-out shear strength analysis.',
@@ -161,6 +162,33 @@
       title: 'CAN Bus Architecture, Baud Rate & Telemetry Sniffing',
       questions: '1. Structure CAN DBC files for wheel speed sensors, throttle APPS, inverter RPM, and cell voltages.\n2. Calculate bus load utilization at 500kbps vs 1Mbps with 20Hz and 100Hz priority nodes.\n3. Configure termination resistors and differential transceiver protection against EMI.',
       links: 'https://www.kvaser.com/can-protocol-tutorial/',
+      is_unlocked: false
+    },
+    {
+      id: 'fb-auto-1',
+      department: 'Autonomous',
+      task_number: 1,
+      title: 'LiDAR & Stereovision Camera Sensor Fusion Pipeline',
+      questions: '1. Detail the calibration and spatial extrinsic synchronization between 3D LiDAR point clouds and stereo camera frames.\n2. How are track cones segmented by color (blue, yellow, orange) under extreme sunlight glare?\n3. Calculate pipeline throughput latency requirement to maintain safe vehicle operation up to 60 km/h.',
+      links: 'https://www.formulastudent.de/events/rules/\nhttps://en.wikipedia.org/wiki/Sensor_fusion',
+      is_unlocked: true
+    },
+    {
+      id: 'fb-auto-2',
+      department: 'Autonomous',
+      task_number: 2,
+      title: 'Cone-Based FastSLAM & Optimal Trajectory Planning',
+      questions: '1. Formulate the Extended Kalman Filter (EKF) state estimation combining wheel encoders, IMU, and cone landmarks.\n2. Compare Delaunay Triangulation vs Voronoi mid-line generation for track layout recovery.\n3. Formulate the receding horizon Model Predictive Control (MPC) problem for steering angle and motor torque limits.',
+      links: 'https://github.com/topics/formula-student-driverless\nhttps://en.wikipedia.org/wiki/Simultaneous_localization_and_mapping',
+      is_unlocked: true
+    },
+    {
+      id: 'fb-auto-3',
+      department: 'Autonomous',
+      task_number: 3,
+      title: 'Autonomous Emergency Braking (EBS) & Steer-by-Wire Fail-Safe',
+      questions: '1. Design the pneumatic emergency brake system (EBS) redundancy with dual solenoid valves per FS Rule T14.\n2. Detail the mechanical watchdog heartbeat and autonomous mission status indicator lamps (ASMS & ASSI).\n3. What are the strict deactivation and shutdown conditions if steering actuation feedback deviates > 5%?',
+      links: null,
       is_unlocked: false
     },
     {
@@ -239,13 +267,14 @@
       tasksByDept[dept] = [];
     });
 
-    // Populate tasks
+    // Populate tasks (normalize legacy 'Chassis' to 'Structures')
     allTasks.forEach(task => {
-      const dept = task.department || 'Extras';
+      let dept = task.department || 'Extras';
+      if (dept === 'Chassis') dept = 'Structures';
       if (!tasksByDept[dept]) {
         tasksByDept[dept] = [];
       }
-      tasksByDept[dept].push(task);
+      tasksByDept[dept].push({ ...task, department: dept });
     });
 
     // Sort each department by task_number ascending
@@ -489,7 +518,97 @@
       .replace(/'/g, '&#39;');
   }
 
-  // ── 8. Initialize Sidebar Event Listeners ──────────────────
+  // ── 8. Rulebook Configuration & Webpage Linking ───────────
+  function getRulebookConfig() {
+    const defaults = {
+      fsg: {
+        title: "FSG Rulebook",
+        competition: "Formula Student Germany",
+        season: "Season 2025 / 2026",
+        description: "Formula Student Germany official technical regulations, EV tractive system rules, driverless autonomous standards, and structural SES compliance.",
+        webpageUrl: "https://www.formulastudent.de/events/rules/",
+        pdfUrl: "https://www.formulastudent.de/events/rules/"
+      },
+      formulaBharat: {
+        title: "Formula Bharat Rulebook",
+        competition: "Formula Bharat Electric",
+        season: "Season 2025 / 2026",
+        description: "Formula Bharat official technical regulations, EV powertrain safety standards, accumulator container rules, and SES structural templates.",
+        webpageUrl: "https://www.formulabharat.com/downloads/",
+        pdfUrl: "https://www.formulabharat.com/downloads/"
+      }
+    };
+
+    const fromConfig = (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.rulebooks) ? SITE_CONFIG.rulebooks : {};
+    let fromLocal = {};
+    try {
+      fromLocal = JSON.parse(localStorage.getItem('ojas_rulebooks_override') || '{}');
+    } catch(e) {}
+
+    return {
+      fsg: Object.assign({}, defaults.fsg, fromConfig.fsg || {}, fromLocal.fsg || {}),
+      formulaBharat: Object.assign({}, defaults.formulaBharat, fromConfig.formulaBharat || {}, fromLocal.formulaBharat || {})
+    };
+  }
+
+  function updateRulebookUI() {
+    const cfg = getRulebookConfig();
+
+    // Update FSG links
+    const btnWebFsg = document.getElementById('btn-web-fsg');
+    const btnPdfFsg = document.getElementById('btn-pdf-fsg');
+    if (btnWebFsg && cfg.fsg.webpageUrl) btnWebFsg.href = cfg.fsg.webpageUrl;
+    if (btnPdfFsg && cfg.fsg.pdfUrl) btnPdfFsg.href = cfg.fsg.pdfUrl;
+
+    // Update Formula Bharat links
+    const btnWebFb = document.getElementById('btn-web-fb');
+    const btnPdfFb = document.getElementById('btn-pdf-fb');
+    if (btnWebFb && cfg.formulaBharat.webpageUrl) btnWebFb.href = cfg.formulaBharat.webpageUrl;
+    if (btnPdfFb && cfg.formulaBharat.pdfUrl) btnPdfFb.href = cfg.formulaBharat.pdfUrl;
+  }
+
+  window.openLinkConfigModal = function(key) {
+    const cfg = getRulebookConfig();
+    const item = cfg[key] || {};
+    const modal = document.getElementById('rulebook-config-modal');
+    if (!modal) return;
+
+    document.getElementById('cfg-rulebook-key').value = key;
+    document.getElementById('modal-rulebook-title').textContent = `CONFIGURE ${item.title ? item.title.toUpperCase() : 'RULEBOOK'} LINK`;
+    document.getElementById('cfg-webpage-url').value = item.webpageUrl || '';
+    document.getElementById('cfg-pdf-url').value = item.pdfUrl || item.webpageUrl || '';
+    modal.style.display = 'flex';
+  };
+
+  window.closeLinkConfigModal = function() {
+    const modal = document.getElementById('rulebook-config-modal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.saveRulebookLink = function(e) {
+    e.preventDefault();
+    const key = document.getElementById('cfg-rulebook-key').value;
+    const webpageUrl = document.getElementById('cfg-webpage-url').value.trim();
+    const pdfUrl = document.getElementById('cfg-pdf-url').value.trim();
+
+    let overrides = {};
+    try {
+      overrides = JSON.parse(localStorage.getItem('ojas_rulebooks_override') || '{}');
+    } catch(e) {}
+
+    if (!overrides[key]) overrides[key] = {};
+    overrides[key].webpageUrl = webpageUrl;
+    overrides[key].pdfUrl = pdfUrl || webpageUrl;
+
+    try {
+      localStorage.setItem('ojas_rulebooks_override', JSON.stringify(overrides));
+    } catch(e) {}
+
+    updateRulebookUI();
+    window.closeLinkConfigModal();
+  };
+
+  // ── 9. Initialize Sidebar Event Listeners ──────────────────
   function setupSidebarNavigation() {
     // Department switch buttons
     document.querySelectorAll('.sidebar-btn[data-dept]').forEach(btn => {
@@ -510,36 +629,41 @@
       });
     });
 
-    // Rulebook navigation button
-    const rulebookNav = document.getElementById('sidebar-nav-rulebook');
-    if (rulebookNav) {
-      rulebookNav.addEventListener('click', (e) => {
+    // FSG Rulebook navigation button
+    const fsgNav = document.getElementById('sidebar-nav-fsg');
+    if (fsgNav) {
+      fsgNav.addEventListener('click', (e) => {
         e.preventDefault();
-        const section = document.getElementById('rulebook-section');
+        const section = document.getElementById('fsg-rulebook-section');
         if (section) {
           section.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          section.style.transition = 'outline 0.3s ease, transform 0.2s ease';
+          section.style.transition = 'outline 0.3s ease';
           section.style.outline = '2px solid var(--color-gold-bright)';
-          setTimeout(() => {
-            section.style.outline = 'none';
-          }, 1500);
+          setTimeout(() => { section.style.outline = 'none'; }, 1500);
         }
       });
     }
 
-    // Rulebook Download placeholder button
-    const downloadBtn = document.getElementById('btn-download-rulebook');
-    if (downloadBtn) {
-      downloadBtn.addEventListener('click', (e) => {
+    // Formula Bharat Rulebook navigation button
+    const fbNav = document.getElementById('sidebar-nav-fb');
+    if (fbNav) {
+      fbNav.addEventListener('click', (e) => {
         e.preventDefault();
-        alert('Formula Student Electric Rulebook 2025 (Official Team Ojas Edition) — Downloading PDF package...');
+        const section = document.getElementById('fb-rulebook-section');
+        if (section) {
+          section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          section.style.transition = 'outline 0.3s ease';
+          section.style.outline = '2px solid var(--color-gold-bright)';
+          setTimeout(() => { section.style.outline = 'none'; }, 1500);
+        }
       });
     }
   }
 
-  // ── 9. DOM Ready Initialization ───────────────────────────
+  // ── 10. DOM Ready Initialization ──────────────────────────
   document.addEventListener('DOMContentLoaded', () => {
     setupSidebarNavigation();
+    updateRulebookUI();
     fetchHandbookTasks();
   });
 
