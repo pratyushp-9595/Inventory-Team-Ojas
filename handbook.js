@@ -526,16 +526,14 @@
         competition: "Formula Student Germany",
         season: "Season 2025 / 2026",
         description: "Formula Student Germany official technical regulations, EV tractive system rules, driverless autonomous standards, and structural SES compliance.",
-        webpageUrl: "https://www.formulastudent.de/events/rules/",
-        pdfUrl: "https://www.formulastudent.de/events/rules/"
+        webpageUrl: "https://www.formulastudent.de/events/rules/"
       },
       formulaBharat: {
         title: "Formula Bharat Rulebook",
         competition: "Formula Bharat Electric",
         season: "Season 2025 / 2026",
         description: "Formula Bharat official technical regulations, EV powertrain safety standards, accumulator container rules, and SES structural templates.",
-        webpageUrl: "https://www.formulabharat.com/downloads/",
-        pdfUrl: "https://www.formulabharat.com/downloads/"
+        webpageUrl: "https://www.formulabharat.com/downloads/"
       }
     };
 
@@ -554,17 +552,13 @@
   function updateRulebookUI() {
     const cfg = getRulebookConfig();
 
-    // Update FSG links
+    // Update FSG hosted webpage link
     const btnWebFsg = document.getElementById('btn-web-fsg');
-    const btnPdfFsg = document.getElementById('btn-pdf-fsg');
     if (btnWebFsg && cfg.fsg.webpageUrl) btnWebFsg.href = cfg.fsg.webpageUrl;
-    if (btnPdfFsg && cfg.fsg.pdfUrl) btnPdfFsg.href = cfg.fsg.pdfUrl;
 
-    // Update Formula Bharat links
+    // Update Formula Bharat hosted webpage link
     const btnWebFb = document.getElementById('btn-web-fb');
-    const btnPdfFb = document.getElementById('btn-pdf-fb');
     if (btnWebFb && cfg.formulaBharat.webpageUrl) btnWebFb.href = cfg.formulaBharat.webpageUrl;
-    if (btnPdfFb && cfg.formulaBharat.pdfUrl) btnPdfFb.href = cfg.formulaBharat.pdfUrl;
   }
 
   window.openLinkConfigModal = function(key) {
@@ -576,7 +570,6 @@
     document.getElementById('cfg-rulebook-key').value = key;
     document.getElementById('modal-rulebook-title').textContent = `CONFIGURE ${item.title ? item.title.toUpperCase() : 'RULEBOOK'} LINK`;
     document.getElementById('cfg-webpage-url').value = item.webpageUrl || '';
-    document.getElementById('cfg-pdf-url').value = item.pdfUrl || item.webpageUrl || '';
     modal.style.display = 'flex';
   };
 
@@ -589,7 +582,6 @@
     e.preventDefault();
     const key = document.getElementById('cfg-rulebook-key').value;
     const webpageUrl = document.getElementById('cfg-webpage-url').value.trim();
-    const pdfUrl = document.getElementById('cfg-pdf-url').value.trim();
 
     let overrides = {};
     try {
@@ -598,7 +590,6 @@
 
     if (!overrides[key]) overrides[key] = {};
     overrides[key].webpageUrl = webpageUrl;
-    overrides[key].pdfUrl = pdfUrl || webpageUrl;
 
     try {
       localStorage.setItem('ojas_rulebooks_override', JSON.stringify(overrides));
