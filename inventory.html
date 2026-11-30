@@ -617,6 +617,65 @@
       color: #fff;
     }
 
+    .img-action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      width: 100%;
+    }
+
+    .img-btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.55rem 0.6rem;
+      background: var(--color-gold-primary);
+      color: #08090c;
+      border: 1px solid var(--color-gold-bright);
+      border-radius: var(--radius-sharp);
+      font-family: var(--font-racing);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .img-btn-primary:hover {
+      background: var(--color-gold-bright);
+      color: #000;
+      box-shadow: 0 4px 12px rgba(212, 168, 67, 0.35);
+    }
+
+    .img-btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.55rem 0.6rem;
+      background: var(--color-bg-panel);
+      color: var(--color-text-main);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-sharp);
+      font-family: var(--font-racing);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .img-btn-secondary:hover {
+      background: #181d28;
+      border-color: var(--color-gold-primary);
+      color: var(--color-gold-bright);
+    }
+
     /* ── Fields column ── */
     .fields-col {
       display: flex;
@@ -1249,9 +1308,9 @@
 
     <div class="form-layout">
 
-    <!-- ── LEFT: Image upload ── -->
+    <!-- ── LEFT: Image upload & Camera Capture ── -->
     <div class="img-col">
-      <label class="img-drop" id="img-drop" for="f-img-input" title="Click to upload image">
+      <div class="img-drop" id="img-drop" title="Click to choose or capture photo" style="cursor:pointer;">
         <img id="img-preview" alt="Part preview" />
         <div class="img-hint" id="img-hint">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
@@ -1259,10 +1318,33 @@
             <circle cx="8.5" cy="8.5" r="1.5"/>
             <polyline points="21 15 16 10 5 21"/>
           </svg>
-          <span>Click to upload<br/>part image</span>
+          <span>Upload image or<br/>take photo with camera</span>
         </div>
-      </label>
-      <input type="file" id="f-img-input" accept="image/*" onchange="previewImg(this)" />
+      </div>
+      
+      <!-- Hidden file pickers (Files & Direct Camera) -->
+      <input type="file" id="f-img-input" accept="image/*" onchange="previewImg(this)" style="display:none;" />
+      <input type="file" id="f-cam-input" accept="image/*" capture="environment" onchange="previewImg(this)" style="display:none;" />
+
+      <!-- Action Buttons: Upload File & Take Photo -->
+      <div class="img-action-buttons">
+        <button type="button" class="img-btn-secondary" onclick="document.getElementById('f-img-input').click()" title="Select image from device files">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Upload File</span>
+        </button>
+
+        <button type="button" class="img-btn-primary" onclick="openCameraCapture()" title="Open camera to take photo directly">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>Take Photo</span>
+        </button>
+      </div>
       
       <!-- Compression Status Badge -->
       <div class="img-compress-info" id="img-compress-info" style="display:none; font-size:0.7rem; padding:0.45rem 0.65rem; border-radius:7px; background:#0e131d; border:1px solid #1f2738; color:#7dd3fc; line-height:1.4; text-align:center;">
@@ -1522,6 +1604,72 @@
   <div class="upload-label">Uploading Image…</div>
   <div class="upload-track">
     <div class="upload-fill" id="upload-fill"></div>
+  </div>
+</div>
+
+<!-- ══ LIVE CAMERA CAPTURE MODAL ════════════════════════════ -->
+<div class="camera-modal-overlay" id="camera-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); backdrop-filter:blur(8px); z-index:10000; align-items:center; justify-content:center; padding:1rem;">
+  <div class="camera-modal-card" style="background:#0e121a; border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:540px; width:100%; box-shadow:0 20px 50px rgba(0,0,0,0.9); overflow:hidden; display:flex; flex-direction:column;">
+    <!-- Top Bar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.9rem 1.2rem; background:#141924; border-bottom:1px solid #1f2738;">
+      <div style="display:flex; align-items:center; gap:0.5rem; font-family:var(--font-racing); font-size:1.1rem; color:#fff; letter-spacing:0.06em;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--color-gold-bright);">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>CAPTURE PART PHOTO</span>
+      </div>
+      <button type="button" onclick="closeCameraModal()" style="background:none; border:none; color:#8f9cb3; font-size:1.6rem; cursor:pointer; line-height:1; transition:color 0.15s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#8f9cb3'">&times;</button>
+    </div>
+
+    <!-- Viewfinder Area -->
+    <div style="position:relative; width:100%; aspect-ratio:4/3; background:#000; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+      <video id="camera-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover;"></video>
+      <canvas id="camera-canvas" style="display:none;"></canvas>
+      <img id="camera-captured-preview" style="display:none; width:100%; height:100%; object-fit:cover;" alt="Captured frame" />
+
+      <!-- Viewfinder Crosshairs -->
+      <div id="camera-crosshairs" style="position:absolute; inset:20px; border:1.5px dashed rgba(212,175,55,0.45); pointer-events:none; border-radius:4px; display:flex; align-items:center; justify-content:center;">
+        <div style="width:20px; height:20px; border-top:2px solid var(--color-gold-bright); border-left:2px solid var(--color-gold-bright); position:absolute; top:-2px; left:-2px;"></div>
+        <div style="width:20px; height:20px; border-top:2px solid var(--color-gold-bright); border-right:2px solid var(--color-gold-bright); position:absolute; top:-2px; right:-2px;"></div>
+        <div style="width:20px; height:20px; border-bottom:2px solid var(--color-gold-bright); border-left:2px solid var(--color-gold-bright); position:absolute; bottom:-2px; left:-2px;"></div>
+        <div style="width:20px; height:20px; border-bottom:2px solid var(--color-gold-bright); border-right:2px solid var(--color-gold-bright); position:absolute; bottom:-2px; right:-2px;"></div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="camera-loader" style="display:none; position:absolute; color:var(--color-gold-bright); font-family:var(--font-mono); font-size:0.85rem; text-align:center;">
+        Connecting to camera stream…
+      </div>
+    </div>
+
+    <!-- Controls Bar -->
+    <div style="padding:1rem 1.2rem; background:#121620; border-top:1px solid #1f2738; display:flex; align-items:center; justify-content:space-between; gap:0.8rem;">
+      <button type="button" id="btn-camera-switch" onclick="switchCameraFacing()" style="background:#1b2230; border:1px solid #2d3748; color:#cbd5e1; padding:0.5rem 0.8rem; border-radius:var(--radius-sharp); font-family:var(--font-tech); font-size:0.75rem; cursor:pointer; display:flex; align-items:center; gap:0.4rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+        <span>Flip Camera</span>
+      </button>
+
+      <!-- Shutter Button (Live mode) -->
+      <div id="camera-shutter-group" style="display:flex; align-items:center; gap:0.6rem;">
+        <button type="button" onclick="snapCameraPhoto()" style="width:56px; height:56px; border-radius:50%; background:var(--color-gold-primary); border:4px solid #fff; box-shadow:0 0 15px rgba(212,175,55,0.6); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform 0.1s;" onmousedown="this.style.transform='scale(0.92)'" onmouseup="this.style.transform='scale(1)'" title="Take photo now">
+          <div style="width:20px; height:20px; border-radius:50%; background:#000;"></div>
+        </button>
+      </div>
+
+      <!-- Review Buttons (After Snap) -->
+      <div id="camera-review-group" style="display:none; align-items:center; gap:0.6rem;">
+        <button type="button" onclick="retakeCameraPhoto()" style="background:#222838; border:1px solid #374151; color:#fff; padding:0.55rem 1rem; border-radius:var(--radius-sharp); font-family:var(--font-racing); font-size:0.85rem; cursor:pointer;">
+          RETAKE
+        </button>
+        <button type="button" onclick="confirmCameraPhoto()" class="racing-btn-primary" style="padding:0.55rem 1.2rem; font-size:0.85rem; border:none; cursor:pointer;">
+          USE PHOTO &#10003;
+        </button>
+      </div>
+
+      <button type="button" onclick="closeCameraModal()" style="background:transparent; border:none; color:#8f9cb3; font-family:var(--font-tech); font-size:0.75rem; cursor:pointer;">
+        Cancel
+      </button>
+    </div>
   </div>
 </div>
 
@@ -2012,6 +2160,7 @@
 
   function clearImg() {
     pendingImgFile = null;
+    capturedPhotoBlob = null;
     const preview  = document.getElementById('img-preview');
     const hint     = document.getElementById('img-hint');
     const clearBtn = document.getElementById('img-clear-btn');
@@ -2025,6 +2174,188 @@
       badge.textContent = '';
     }
     document.getElementById('f-img-input').value = '';
+    const camInput = document.getElementById('f-cam-input');
+    if (camInput) camInput.value = '';
+  }
+
+  /* ── Live Camera Capture Logic ───────────────────────────── */
+  let activeMediaStream = null;
+  let currentCameraFacing = 'environment'; // 'environment' (rear) or 'user' (front)
+  let capturedPhotoBlob = null;
+
+  async function openCameraCapture() {
+    // If browser supports getUserMedia, open live viewfinder modal
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      const modal = document.getElementById('camera-modal');
+      const video = document.getElementById('camera-video');
+      const preview = document.getElementById('camera-captured-preview');
+      const shutterGroup = document.getElementById('camera-shutter-group');
+      const reviewGroup = document.getElementById('camera-review-group');
+      const crosshairs = document.getElementById('camera-crosshairs');
+      const loader = document.getElementById('camera-loader');
+
+      if (!modal || !video) {
+        document.getElementById('f-cam-input').click();
+        return;
+      }
+
+      modal.style.display = 'flex';
+      video.style.display = 'block';
+      if (preview) preview.style.display = 'none';
+      if (shutterGroup) shutterGroup.style.display = 'flex';
+      if (reviewGroup) reviewGroup.style.display = 'none';
+      if (crosshairs) crosshairs.style.display = 'flex';
+      if (loader) {
+        loader.style.display = 'block';
+        loader.textContent = 'Opening camera…';
+      }
+
+      await startCameraStream();
+    } else {
+      // Fallback for browsers without getUserMedia: native camera picker
+      document.getElementById('f-cam-input').click();
+    }
+  }
+
+  async function startCameraStream() {
+    const video = document.getElementById('camera-video');
+    const loader = document.getElementById('camera-loader');
+
+    if (activeMediaStream) {
+      activeMediaStream.getTracks().forEach(track => track.stop());
+      activeMediaStream = null;
+    }
+
+    try {
+      const constraints = {
+        video: {
+          facingMode: { ideal: currentCameraFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      };
+
+      activeMediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+      if (video) {
+        video.srcObject = activeMediaStream;
+        await video.play();
+        if (loader) loader.style.display = 'none';
+      }
+    } catch (err) {
+      console.warn('getUserMedia error, falling back to native camera input:', err);
+      if (loader) loader.style.display = 'none';
+      closeCameraModal();
+      toast('Opening device camera…', 'info');
+      document.getElementById('f-cam-input').click();
+    }
+  }
+
+  function switchCameraFacing() {
+    currentCameraFacing = currentCameraFacing === 'environment' ? 'user' : 'environment';
+    startCameraStream();
+  }
+
+  function snapCameraPhoto() {
+    const video = document.getElementById('camera-video');
+    const canvas = document.getElementById('camera-canvas');
+    const preview = document.getElementById('camera-captured-preview');
+    const shutterGroup = document.getElementById('camera-shutter-group');
+    const reviewGroup = document.getElementById('camera-review-group');
+    const crosshairs = document.getElementById('camera-crosshairs');
+
+    if (!video || !canvas) return;
+
+    const w = video.videoWidth || 640;
+    const h = video.videoHeight || 480;
+    canvas.width = w;
+    canvas.height = h;
+
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, w, h);
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      capturedPhotoBlob = blob;
+
+      if (preview) {
+        preview.src = canvas.toDataURL('image/jpeg', 0.92);
+        preview.style.display = 'block';
+      }
+      video.style.display = 'none';
+      if (crosshairs) crosshairs.style.display = 'none';
+      if (shutterGroup) shutterGroup.style.display = 'none';
+      if (reviewGroup) reviewGroup.style.display = 'flex';
+    }, 'image/jpeg', 0.92);
+  }
+
+  function retakeCameraPhoto() {
+    capturedPhotoBlob = null;
+    const video = document.getElementById('camera-video');
+    const preview = document.getElementById('camera-captured-preview');
+    const shutterGroup = document.getElementById('camera-shutter-group');
+    const reviewGroup = document.getElementById('camera-review-group');
+    const crosshairs = document.getElementById('camera-crosshairs');
+
+    if (preview) preview.style.display = 'none';
+    if (video) video.style.display = 'block';
+    if (crosshairs) crosshairs.style.display = 'flex';
+    if (shutterGroup) shutterGroup.style.display = 'flex';
+    if (reviewGroup) reviewGroup.style.display = 'none';
+  }
+
+  async function confirmCameraPhoto() {
+    if (!capturedPhotoBlob) return;
+
+    const fileName = `part_cam_${Date.now()}.jpg`;
+    const capturedFile = new File([capturedPhotoBlob], fileName, { type: 'image/jpeg' });
+
+    closeCameraModal();
+
+    // Pass directly to the compression and preview workflow
+    const preview  = document.getElementById('img-preview');
+    const hint     = document.getElementById('img-hint');
+    const clearBtn = document.getElementById('img-clear-btn');
+    const badge    = document.getElementById('img-compress-info');
+
+    if (badge) {
+      badge.style.display = 'block';
+      badge.textContent = `Optimizing camera photo under 150KB... (${formatBytes(capturedFile.size)})`;
+    }
+
+    try {
+      const result = await compressImageToMax150KB(capturedFile);
+      pendingImgFile = result.file;
+      preview.src = result.dataUrl;
+      preview.style.display = 'block';
+      hint.style.display = 'none';
+      clearBtn.style.display = 'block';
+
+      if (badge) {
+        badge.innerHTML = `&#10003; Resized: <strong>${formatBytes(result.originalSize)}</strong> &rarr; <strong>${formatBytes(result.compressedSize)}</strong> (< 150KB target met)`;
+      }
+      toast('Photo captured & attached successfully!', 'ok');
+    } catch (err) {
+      console.error(err);
+      pendingImgFile = capturedFile;
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src           = e.target.result;
+        preview.style.display = 'block';
+        hint.style.display    = 'none';
+        clearBtn.style.display = 'block';
+      };
+      reader.readAsDataURL(capturedFile);
+    }
+  }
+
+  function closeCameraModal() {
+    if (activeMediaStream) {
+      activeMediaStream.getTracks().forEach(track => track.stop());
+      activeMediaStream = null;
+    }
+    const modal = document.getElementById('camera-modal');
+    if (modal) modal.style.display = 'none';
   }
 
   async function uploadImg(file) {
