@@ -2161,30 +2161,77 @@
     }
   }
 
-  function clearImg(fromUserClick = false) {
+  async function clearImg(fromUserClick = false) {
     pendingImgFile = null;
     capturedPhotoBlob = null;
-    if (fromUserClick && currentEditId) {
-      isImageRemoved = true;
-      toast('Image removed — click Update Part to save.', 'info');
-    } else {
-      isImageRemoved = false;
-    }
     const preview  = document.getElementById('img-preview');
     const hint     = document.getElementById('img-hint');
     const clearBtn = document.getElementById('img-clear-btn');
     const badge    = document.getElementById('img-compress-info');
-    preview.removeAttribute('src');
-    preview.style.display = 'none';
-    hint.style.display    = 'flex';
-    clearBtn.style.display = 'none';
+    if (preview) {
+      preview.removeAttribute('src');
+      preview.style.display = 'none';
+    }
+    if (hint) hint.style.display = 'flex';
+    if (clearBtn) clearBtn.style.display = 'none';
     if (badge) {
       badge.style.display = 'none';
       badge.textContent = '';
     }
-    document.getElementById('f-img-input').value = '';
+    const imgInput = document.getElementById('f-img-input');
+    if (imgInput) imgInput.value = '';
     const camInput = document.getElementById('f-cam-input');
     if (camInput) camInput.value = '';
+
+    if (fromUserClick && currentEditId) {
+      isImageRemoved = true;
+      await persistRemovedImageForCurrentPart();
+    } else {
+      isImageRemoved = false;
+    }
+  }
+
+  async function persistRemovedImageForCurrentPart() {
+    if (!currentEditId) return;
+    const editId = currentEditId;
+    const editIdx = cachedItems.findIndex(i => i.id === editId);
+    const oldUrl = editIdx !== -1 ? (cachedItems[editIdx].imageUrl || cachedItems[editIdx].image_url || '') : '';
+
+    if (editIdx !== -1) {
+      cachedItems[editIdx] = {
+        ...cachedItems[editIdx],
+        imageUrl: '',
+        image_url: '',
+        updated_by: loggedUser,
+        updated_at: new Date().toISOString()
+      };
+      saveLocalItems();
+      renderInventory();
+    }
+
+    if (isSupabaseConfigured && supabaseClient && !String(editId).startsWith('local_')) {
+      try {
+        const { error } = await supabaseClient
+          .from('items')
+          .update({ image_url: '', updated_at: new Date().toISOString() })
+          .eq('id', editId);
+        if (error) throw error;
+
+        // Best-effort cleanup of old uploaded photo in Storage bucket
+        if (oldUrl && oldUrl.includes('/storage/v1/object/public/item-images/')) {
+          const pathPart = oldUrl.split('/storage/v1/object/public/item-images/')[1];
+          if (pathPart) {
+            supabaseClient.storage.from('item-images').remove([decodeURIComponent(pathPart)]).catch(() => {});
+          }
+        }
+        toast('Image removed and saved.', 'ok');
+      } catch (err) {
+        console.warn('Immediate image removal sync warning:', err);
+        toast('Image cleared locally — click Update Part to sync.', 'info');
+      }
+    } else {
+      toast('Image removed.', 'ok');
+    }
   }
 
   /* ── Live Camera Capture Logic ───────────────────────────── */
@@ -2615,7 +2662,7 @@
             .update(updatePayload)
             .eq('id', currentEditId);
 
-          if (error && error.message && (error.message.includes('in_restock') || error.message.includes('updated_by'))) {
+          if (error && error.message && (error.message.includes('in_restock') || error.message.includes('updated_by') || error.message.includes('column') || error.code === 'PGRST204')) {
             delete updatePayload.in_restock;
             delete updatePayload.restock_qty;
             delete updatePayload.restock_status;
@@ -2668,7 +2715,7 @@
             .insert([insertPayload])
             .select();
 
-          if (error && error.message && (error.message.includes('in_restock') || error.message.includes('updated_by'))) {
+          if (error && error.message && (error.message.includes('in_restock') || error.message.includes('updated_by') || error.message.includes('column') || error.code === 'PGRST204')) {
             delete insertPayload.in_restock;
             delete insertPayload.restock_qty;
             delete insertPayload.restock_status;
@@ -3528,9 +3575,19 @@
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloading) {
+          reloading = true;
+          window.location.reload();
+        }
+      });
+
       navigator.serviceWorker
-        .register('sw.js')
+        .register('sw.js', { updateViaCache: 'none' })
         .then((reg) => {
+          reg.update().catch(() => {});
           console.log('[PWA] Service Worker registered with scope:', reg.scope);
         })
         .catch((err) => {

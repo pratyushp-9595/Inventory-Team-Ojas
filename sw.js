@@ -2,7 +2,7 @@
 //  SERVICE WORKER — Team Ojas Racing PWA
 // ============================================================
 
-const CACHE_NAME = 'ojas-cache-v17';
+const CACHE_NAME = 'ojas-cache-v18';
 
 // Core assets to pre-cache on service worker installation
 const CORE_ASSETS = [
@@ -60,46 +60,35 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// ── 3. Fetch Event: Serve from Cache, Fallback to Network ───
+// ── 3. Fetch Event: Network-First for App Shell, Cache Fallback Offline ───
 self.addEventListener('fetch', (event) => {
   // Only handle GET requests; skip non-HTTP schemes and mutation calls
   if (event.request.method !== 'GET') return;
 
-  // Let real-time external Supabase API / Storage requests go straight to network
   const requestUrl = new URL(event.request.url);
-  if (requestUrl.hostname.includes('supabase.co')) {
+  // Let real-time external Supabase API / Storage requests go straight to network
+  if (requestUrl.hostname.includes('supabase.co') || requestUrl.origin !== self.location.origin) {
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      // 1. If resource is in cache, serve immediately
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-
-      // 2. Otherwise fetch from network
-      return fetch(event.request)
-        .then((networkResponse) => {
-          // Cache successful same-origin responses dynamically
-          if (
-            networkResponse &&
-            networkResponse.status === 200 &&
-            networkResponse.type === 'basic'
-          ) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          // 3. Fallback when completely offline
+    fetch(event.request, { cache: 'no-cache' })
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseClone);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(() => {
+        return caches.match(event.request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
           if (event.request.mode === 'navigate') {
             return caches.match('index.html') || caches.match('inventory.html');
           }
         });
-    })
+      })
   );
 });
