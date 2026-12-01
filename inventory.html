@@ -1351,7 +1351,7 @@
         <span id="img-compress-text">⚡ Auto-compressed to &lt; 150KB</span>
       </div>
 
-      <button class="img-clear-btn" id="img-clear-btn" type="button" onclick="clearImg()">
+      <button class="img-clear-btn" id="img-clear-btn" type="button" onclick="clearImg(true)">
         Remove Image
       </button>
     </div>
@@ -1716,6 +1716,7 @@
   let cachedSublocations = {};   // { 'Workshop Bay A': [{id, name}, …], … }
   let currentEditId      = null;
   let pendingImgFile     = null;
+  let isImageRemoved     = false;
 
   /* ── Populate static dropdowns ────────────────────────── */
   function buildStaticDropdowns() {
@@ -2133,6 +2134,7 @@
     try {
       const result = await compressImageToMax150KB(rawFile);
       pendingImgFile = result.file;
+      isImageRemoved = false;
 
       preview.src           = result.dataUrl;
       preview.style.display = 'block';
@@ -2147,6 +2149,7 @@
       toast('Compression warning: ' + err.message, 'err');
       // Fallback to raw file if compression fails
       pendingImgFile = rawFile;
+      isImageRemoved = false;
       const reader = new FileReader();
       reader.onload = e => {
         preview.src           = e.target.result;
@@ -2158,14 +2161,20 @@
     }
   }
 
-  function clearImg() {
+  function clearImg(fromUserClick = false) {
     pendingImgFile = null;
     capturedPhotoBlob = null;
+    if (fromUserClick && currentEditId) {
+      isImageRemoved = true;
+      toast('Image removed — click Update Part to save.', 'info');
+    } else {
+      isImageRemoved = false;
+    }
     const preview  = document.getElementById('img-preview');
     const hint     = document.getElementById('img-hint');
     const clearBtn = document.getElementById('img-clear-btn');
     const badge    = document.getElementById('img-compress-info');
-    preview.src           = '';
+    preview.removeAttribute('src');
     preview.style.display = 'none';
     hint.style.display    = 'flex';
     clearBtn.style.display = 'none';
@@ -2326,6 +2335,7 @@
     try {
       const result = await compressImageToMax150KB(capturedFile);
       pendingImgFile = result.file;
+      isImageRemoved = false;
       preview.src = result.dataUrl;
       preview.style.display = 'block';
       hint.style.display = 'none';
@@ -2338,6 +2348,7 @@
     } catch (err) {
       console.error(err);
       pendingImgFile = capturedFile;
+      isImageRemoved = false;
       const reader = new FileReader();
       reader.onload = e => {
         preview.src           = e.target.result;
@@ -2570,7 +2581,7 @@
     try {
       // Resolve image URL
       let imageUrl = '';
-      if (currentEditId) {
+      if (currentEditId && !isImageRemoved) {
         const existing = cachedItems.find(i => i.id === currentEditId);
         imageUrl = existing?.imageUrl || existing?.image_url || '';
       }
@@ -2627,6 +2638,8 @@
               ...cachedItems[editIdx], 
               ...updatePayload, 
               notes,
+              imageUrl,
+              image_url: imageUrl,
               in_restock, restock_qty, restock_status,
               vendor_name, vendor_phone, vendor_location, vendor_email, vendor_notes,
               updated_by: loggedUser, updated_at: nowIso 
@@ -2796,6 +2809,8 @@
   /* ── Open item for editing ─────────────────────────────── */
   function openEdit(item) {
     currentEditId = item.id;
+    pendingImgFile = null;
+    isImageRemoved = false;
     document.getElementById('f-name').value      = item.name      || '';
     document.getElementById('f-system').value    = item.system    || '';
     onFormSystemChange();
