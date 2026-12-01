@@ -2,7 +2,7 @@
 //  SERVICE WORKER — Team Ojas Racing PWA
 // ============================================================
 
-const CACHE_NAME = 'ojas-cache-v15';
+const CACHE_NAME = 'ojas-cache-v16';
 
 // Core assets to pre-cache on service worker installation
 const CORE_ASSETS = [
@@ -12,12 +12,14 @@ const CORE_ASSETS = [
   'inventory.html',
   'docs.html',
   'handbook.html',
+  'handbook-admin.html',
   'restocking.html',
   'team.html',
   'shared.css',
   'handbook.css',
   'config.js',
   'supabase-config.js',
+  'handbook-store.js',
   'handbook.js',
   'logo.jpg',
   'manifest.json',

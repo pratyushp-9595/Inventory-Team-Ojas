@@ -525,13 +525,14 @@
     // ── Check Team Member Whitelist ──────────────────────────
     const matchedMemberKey = Object.keys(teamUsers).find(k => k.toLowerCase() === userLower);
     if (matchedMemberKey && teamUsers[matchedMemberKey] === pass) {
+      const isAdminUser = matchedMemberKey.toLowerCase() === 'admin';
       localStorage.setItem('ojas_access', 'member');
       sessionStorage.setItem('logged_in_user', matchedMemberKey);
       sessionStorage.setItem('login_time', Date.now().toString());
 
       loginBtn.textContent = 'Entering Portal...';
       try {
-        await recordLoginEvent(matchedMemberKey, 'Team Member');
+        await recordLoginEvent(matchedMemberKey, isAdminUser ? 'Administrator' : 'Team Member');
       } catch (e) {}
 
       window.location.href = 'dashboard.html';

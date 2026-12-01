@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handbook Admin Studio — Team Ojas Racing</title>
+
+  <!-- Strict Admin-Only Security Gateway Guard -->
+  <script>
+    (function () {
+      const accessRole = localStorage.getItem('ojas_access');
+      const loggedUser = (sessionStorage.getItem('logged_in_user') || '').toLowerCase();
+      if (accessRole !== 'member' || !loggedUser) {
+        window.location.replace('index.html');
+        return;
+      }
+      if (loggedUser !== 'admin') {
+        window.location.replace('handbook.html');
+      }
+    })();
+  </script>
+
+  <script src="config.js"></script>
+  <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="handbook.css" />
+
+  <!-- Progressive Web App (PWA) -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#121212" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Supabase JS SDK (v2) & Team Configuration -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────── -->
+<header>
+  <a class="header-logo" href="dashboard.html">
+    <img src="logo.jpg" alt="Team Ojas Racing" />
+    <span class="logo-wordmark">TEAM <span class="gold-text">OJAS</span> RACING</span>
+  </a>
+
+  <div class="nav-right">
+    <nav class="header-nav-links">
+      <a href="dashboard.html" class="nav-link-btn">Home</a>
+      <a href="inventory.html" class="nav-link-btn">Inventory</a>
+      <a href="restocking.html" class="nav-link-btn">Restocking</a>
+      <a href="docs.html" class="nav-link-btn">Docs Vault</a>
+      <a href="handbook.html" class="nav-link-btn active">Handbook</a>
+    </nav>
+
+    <div class="user-pill">
+      <div class="user-pill-dot"></div>
+      <span id="js-nav-user">admin</span>
+    </div>
+
+    <button class="btn-logout" onclick="logout()">Sign Out</button>
+  </div>
+</header>
+
+<!-- ── HERO SECTION ────────────────────────────────────── -->
+<div class="racing-hero-wrap" style="padding-bottom: 0.8rem;">
+  <div class="racing-eyebrow">ADMIN CONTROL STUDIO &middot; RESTRICTED ACCESS</div>
+  <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+    <div>
+      <h1 class="racing-title-huge" style="font-size: clamp(1.8rem, 4.2vw, 2.8rem); margin-bottom: 0.4rem;">
+        HANDBOOK <span class="gold-word" style="display:inline;">TASK STUDIO</span>
+      </h1>
+      <p class="racing-subtitle">Create &amp; edit domain tasks, attach named engineering links &amp; photos, and manage official rulebook URLs.</p>
+    </div>
+    <a href="handbook.html" class="btn-rulebook-secondary">
+      &larr; View Team Handbook
+    </a>
+  </div>
+</div>
+
+<!-- ── MAIN ADMIN WORKSPACE ────────────────────────────── -->
+<main class="handbook-page-wrap">
+  <div class="handbook-layout-grid">
+
+    <!-- ── LEFT COLUMN: DOMAIN SELECTOR ────────────────── -->
+    <aside class="handbook-sidebar" aria-label="Domain Selector">
+      <div class="sidebar-header">
+        <div class="sidebar-title">
+          <span class="sidebar-title-dot"></span>
+          Domains
+        </div>
+        <div class="sidebar-subtitle">Select Domain to Manage</div>
+      </div>
+
+      <div class="sidebar-nav-group">
+        <div class="sidebar-group-label">Engineering Domains</div>
+
+        <button class="sidebar-btn active" data-dept="Vehicle Dynamics" type="button">
+          <span class="btn-label-group"><span>Vehicle Dynamics</span></span>
+          <span class="sidebar-count-badge" data-dept="Vehicle Dynamics">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Powertrain" type="button">
+          <span class="btn-label-group"><span>Powertrain</span></span>
+          <span class="sidebar-count-badge" data-dept="Powertrain">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Aerodynamics" type="button">
+          <span class="btn-label-group"><span>Aerodynamics</span></span>
+          <span class="sidebar-count-badge" data-dept="Aerodynamics">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Structures" type="button">
+          <span class="btn-label-group"><span>Structures</span></span>
+          <span class="sidebar-count-badge" data-dept="Structures">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Electrical" type="button">
+          <span class="btn-label-group"><span>Electrical</span></span>
+          <span class="sidebar-count-badge" data-dept="Electrical">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Autonomous" type="button">
+          <span class="btn-label-group"><span>Autonomous</span></span>
+          <span class="sidebar-count-badge" data-dept="Autonomous">-/-</span>
+        </button>
+
+        <button class="sidebar-btn" data-dept="Extras" type="button">
+          <span class="btn-label-group"><span>Extras</span></span>
+          <span class="sidebar-count-badge" data-dept="Extras">-/-</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ── RIGHT COLUMN: RULEBOOKS & DOMAIN TASKS ──────── -->
+    <section class="handbook-content-area">
+
+      <!-- 1. RULEBOOK HOSTED LINKS MANAGER (Admin-Only) -->
+      <article class="admin-rulebook-editor-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+          <div>
+            <div class="rulebook-eyebrow">OFFICIAL COMPETITION LINKS &middot; ADMIN ONLY</div>
+            <h2 class="rulebook-title" style="margin-top:0.2rem;">RULEBOOK HOSTED WEBPAGES</h2>
+            <p class="rulebook-desc" style="margin-top:0.2rem;">
+              Update the official URLs for FSG and Formula Bharat rulebooks. Team members see only the read-only links on the handbook page.
+            </p>
+          </div>
+          <span id="rulebook-save-status" style="font-family:var(--font-mono); font-size:0.74rem; color:#2ecc71; display:none;"></span>
+        </div>
+
+        <form id="form-rulebooks-admin" onsubmit="handleSaveRulebooks(event)">
+          <div class="admin-rulebook-form-grid">
+            <div>
+              <label class="admin-field-label" for="rb-fsg-url">FSG Rulebook Hosted Webpage URL</label>
+              <div style="display:flex; gap:0.5rem;">
+                <input type="url" id="rb-fsg-url" class="admin-input" required placeholder="https://www.formulastudent.de/events/rules/" />
+                <a id="rb-fsg-test" href="#" target="_blank" rel="noopener noreferrer" class="admin-btn-sm" title="Test FSG Link">&#8599;</a>
+              </div>
+            </div>
+
+            <div>
+              <label class="admin-field-label" for="rb-fb-url">Formula Bharat Rulebook Hosted Webpage URL</label>
+              <div style="display:flex; gap:0.5rem;">
+                <input type="url" id="rb-fb-url" class="admin-input" required placeholder="https://www.formulabharat.com/downloads/" />
+                <a id="rb-fb-test" href="#" target="_blank" rel="noopener noreferrer" class="admin-btn-sm" title="Test Formula Bharat Link">&#8599;</a>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:1rem; display:flex; justify-content:flex-end;">
+            <button type="submit" id="btn-save-rulebooks" class="btn-rulebook-web">
+              Save Rulebook Links
+            </button>
+          </div>
+        </form>
+      </article>
+
+      <!-- 2. SELECTED DOMAIN TASK MANAGER HEADER -->
+      <div class="section-banner">
+        <div>
+          <h2 class="section-banner-title" id="admin-dept-title">
+            <span class="gold-accent">Vehicle Dynamics</span> TASKS
+          </h2>
+          <div class="section-stats-pill" id="admin-dept-stats" style="margin-top:0.4rem;">Loading...</div>
+        </div>
+
+        <button type="button" class="btn-rulebook-web" onclick="openTaskModal(null)">
+          + Create New Task
+        </button>
+      </div>
+
+      <!-- 3. TASK MANAGEMENT LIST -->
+      <div class="tasks-accordion-list" id="admin-tasks-list">
+        <div class="handbook-skeleton"></div>
+        <div class="handbook-skeleton" style="opacity:0.65;"></div>
+      </div>
+
+    </section>
+  </div>
+</main>
+
+<!-- ── CREATE / EDIT TASK MODAL ────────────────────────── -->
+<div class="modal-overlay" id="task-editor-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(6px); z-index:9900; align-items:flex-start; justify-content:center; padding:1.5rem; overflow-y:auto;">
+  <div class="modal-card" style="background:var(--color-bg-surface); border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:760px; width:100%; box-shadow:0 20px 55px rgba(0,0,0,0.9); overflow:hidden; margin:auto 0;">
+    <div style="background:linear-gradient(90deg, var(--color-gold-primary), #ffd700); height:3px;"></div>
+    <div style="padding:1.5rem 1.8rem;">
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.1rem;">
+        <h3 id="task-modal-heading" style="font-family:var(--font-racing); font-size:1.4rem; color:#ffffff; letter-spacing:0.06em; margin:0; text-transform:uppercase;">
+          Create New Task
+        </h3>
+        <button onclick="closeTaskModal()" type="button" style="background:none; border:none; color:var(--color-text-dim); font-size:1.6rem; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+
+      <form id="form-task-editor" onsubmit="handleSaveTask(event)">
+        <input type="hidden" id="edit-task-id" value="" />
+        <input type="hidden" id="edit-task-seedkey" value="" />
+
+        <div style="display:grid; grid-template-columns: 1.4fr 0.6fr; gap:0.9rem; margin-bottom:1rem;">
+          <div>
+            <label class="admin-field-label" for="edit-task-dept">Domain / Department</label>
+            <select id="edit-task-dept" class="admin-select" required>
+              <option value="Vehicle Dynamics">Vehicle Dynamics</option>
+              <option value="Powertrain">Powertrain</option>
+              <option value="Aerodynamics">Aerodynamics</option>
+              <option value="Structures">Structures</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Autonomous">Autonomous</option>
+              <option value="Extras">Extras</option>
+            </select>
+          </div>
+          <div>
+            <label class="admin-field-label" for="edit-task-num">Task #</label>
+            <input type="number" id="edit-task-num" class="admin-input" min="1" required value="1" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:1rem;">
+          <label class="admin-field-label" for="edit-task-title">Task Title</label>
+          <input type="text" id="edit-task-title" class="admin-input" required placeholder="e.g., Double Wishbone Suspension Geometry &amp; Roll Center" />
+        </div>
+
+        <div style="margin-bottom:1rem;">
+          <label style="display:inline-flex; align-items:center; gap:0.55rem; cursor:pointer; font-family:var(--font-tech); font-size:0.84rem; color:var(--color-text-main);">
+            <input type="checkbox" id="edit-task-unlocked" checked style="width:16px; height:16px; accent-color:var(--color-gold-primary);" />
+            <span>Unlocked (Team members can expand &amp; view questions, links, and photos)</span>
+          </label>
+        </div>
+
+        <div style="margin-bottom:1.25rem;">
+          <label class="admin-field-label" for="edit-task-questions">Study Questions &amp; Technical Milestones</label>
+          <textarea id="edit-task-questions" class="admin-textarea" required placeholder="1. Define the problem or milestone...&#10;2. Calculate or design..."></textarea>
+        </div>
+
+        <!-- MULTIPLE NAMED REFERENCE LINKS BUILDER -->
+        <div style="margin-bottom:1.25rem; padding:1rem; background:rgba(255,255,255,0.02); border:1px solid var(--color-border-subtle); border-radius:var(--radius-sharp);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.7rem;">
+            <label class="admin-field-label" style="margin:0;">Reference Links (Custom Names &amp; URLs)</label>
+            <button type="button" class="admin-btn-sm" onclick="addLinkRow()">+ Add Reference Link</button>
+          </div>
+          <div class="admin-link-builder-list" id="links-builder-container">
+            <!-- Dynamic link rows -->
+          </div>
+        </div>
+
+        <!-- MULTIPLE PHOTO ATTACHMENTS BUILDER -->
+        <div style="margin-bottom:1.4rem; padding:1rem; background:rgba(255,255,255,0.02); border:1px solid var(--color-border-subtle); border-radius:var(--radius-sharp);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+            <label class="admin-field-label" style="margin:0;">Attach Engineering Photos / Diagrams</label>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <input type="file" id="photo-file-picker" accept="image/*" multiple style="display:none;" onchange="handlePhotoFilesSelected(this)" />
+              <input type="file" id="photo-cam-fallback" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoFilesSelected(this)" />
+              <button type="button" class="admin-btn-sm" onclick="document.getElementById('photo-file-picker').click()">
+                Upload Photos
+              </button>
+              <button type="button" class="admin-btn-sm" onclick="openAdminCamera()">
+                Take Photo
+              </button>
+            </div>
+          </div>
+
+          <div id="photo-upload-status" style="font-family:var(--font-mono); font-size:0.74rem; color:var(--color-gold-bright); margin-bottom:0.6rem; display:none;"></div>
+
+          <div class="admin-photo-builder-grid" id="photos-builder-container">
+            <!-- Dynamic attached photos -->
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" onclick="closeTaskModal()" class="admin-btn-sm" style="padding:0.65rem 1.25rem;">Cancel</button>
+          <button type="submit" id="btn-save-task" class="btn-rulebook-web">Save Task</button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── CAMERA CAPTURE MODAL ────────────────────────────── -->
+<div class="modal-overlay" id="admin-camera-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:9999; align-items:center; justify-content:center; padding:1rem;">
+  <div style="background:var(--color-bg-surface); border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:520px; width:100%; overflow:hidden;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.85rem 1.1rem; border-bottom:1px solid var(--color-border-subtle);">
+      <span style="font-family:var(--font-racing); font-size:1.1rem; letter-spacing:0.06em; color:#fff;">CAPTURE TASK PHOTO</span>
+      <button type="button" onclick="closeAdminCamera()" style="background:none; border:none; color:var(--color-text-muted); font-size:1.5rem; cursor:pointer;">&times;</button>
+    </div>
+    <div style="position:relative; background:#000; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center;">
+      <video id="admin-cam-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover;"></video>
+      <canvas id="admin-cam-canvas" style="display:none;"></canvas>
+      <img id="admin-cam-preview" style="display:none; width:100%; height:100%; object-fit:cover;" alt="Captured preview" />
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:0.9rem 1.1rem; gap:0.6rem;">
+      <button type="button" class="admin-btn-sm" onclick="flipAdminCamera()">Flip Camera</button>
+      <div id="admin-cam-shutter-group">
+        <button type="button" class="btn-rulebook-web" onclick="snapAdminPhoto()">Snap Photo</button>
+      </div>
+      <div id="admin-cam-review-group" style="display:none; gap:0.5rem;">
+        <button type="button" class="admin-btn-sm" onclick="retakeAdminPhoto()">Retake</button>
+        <button type="button" class="btn-rulebook-web" onclick="confirmAdminPhoto()">Attach Photo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FOOTER ───────────────────────────────────────────── -->
+<footer>
+  <div class="footer-left">&copy; <span id="js-year"></span> Team Ojas Racing &mdash; Handbook Admin Studio</div>
+  <div class="footer-right">v1.0</div>
+</footer>
+
+<script src="handbook-store.js"></script>
+<script>
+  const loggedUser = sessionStorage.getItem('logged_in_user') || '';
+  const loginTimeMs = parseInt(sessionStorage.getItem('login_time') || '0', 10);
+  const timeout = typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG.sessionTimeoutMinutes : 60;
+
+  if (!loggedUser || loggedUser.toLowerCase() !== 'admin') {
+    window.location.replace(loggedUser ? 'handbook.html' : 'index.html');
+  }
+  if (timeout > 0 && loginTimeMs && ((Date.now() - loginTimeMs) / 60000 > timeout)) {
+    sessionStorage.clear();
+    window.location.replace('index.html');
+  }
+
+  document.getElementById('js-nav-user').textContent = loggedUser;
+  document.getElementById('js-year').textContent = new Date().getFullYear();
+
+  function logout() {
+    sessionStorage.clear();
+    window.location.href = 'index.html';
+  }
+
+  const Store = window.OjasHandbookStore;
+  const DEPARTMENTS = Store.DEPARTMENTS;
+
+  let currentDept = 'Vehicle Dynamics';
+  let allTasks = [];
+  let tasksByDept = {};
+  let modalPhotos = [];
+
+  function escapeHtml(s) { return Store.escapeHtml(s); }
+
+  // ── Load Rulebook Links ────────────────────────────────────
+  async function loadRulebooks() {
+    const cfg = await Store.fetchRulebookConfig();
+    const fsgInput = document.getElementById('rb-fsg-url');
+    const fbInput = document.getElementById('rb-fb-url');
+    fsgInput.value = (cfg.fsg && cfg.fsg.webpageUrl) || '';
+    fbInput.value = (cfg.formulaBharat && cfg.formulaBharat.webpageUrl) || '';
+    syncRulebookTestLinks();
+  }
+
+  function syncRulebookTestLinks() {
+    document.getElementById('rb-fsg-test').href = Store.safeHttpUrl(document.getElementById('rb-fsg-url').value) || '#';
+    document.getElementById('rb-fb-test').href = Store.safeHttpUrl(document.getElementById('rb-fb-url').value) || '#';
+  }
+
+  document.getElementById('rb-fsg-url').addEventListener('input', syncRulebookTestLinks);
+  document.getElementById('rb-fb-url').addEventListener('input', syncRulebookTestLinks);
+
+  window.handleSaveRulebooks = async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-rulebooks');
+    const status = document.getElementById('rulebook-save-status');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    try {
+      await Store.saveRulebookConfig(
+        document.getElementById('rb-fsg-url').value,
+        document.getElementById('rb-fb-url').value,
+        loggedUser
+      );
+      status.textContent = '✓ Saved globally for all members';
+      status.style.color = '#2ecc71';
+      status.style.display = 'inline';
+      setTimeout(() => { status.style.display = 'none'; }, 3500);
+    } catch (err) {
+      status.textContent = 'Saved locally (cloud warning: ' + err.message + ')';
+      status.style.color = '#f59e0b';
+      status.style.display = 'inline';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Rulebook Links';
+    }
+  };
+
+  // ── Load & Render Tasks by Domain ──────────────────────────
+  async function loadTasks() {
+    const res = await Store.fetchTasks();
+    allTasks = res.tasks || [];
+    tasksByDept = {};
+    DEPARTMENTS.forEach(d => { tasksByDept[d] = []; });
+
+    allTasks.forEach(t => {
+      const d = Store.normalizeDepartment(t.department);
+      if (!tasksByDept[d]) tasksByDept[d] = [];
+      tasksByDept[d].push(t);
+    });
+
+    Object.keys(tasksByDept).forEach(d => {
+      tasksByDept[d].sort((a, b) => (a.task_number || 0) - (b.task_number || 0));
+    });
+
+    updateSidebarCounts();
+    renderAdminDeptTasks(currentDept);
+  }
+
+  function updateSidebarCounts() {
+    DEPARTMENTS.forEach(dept => {
+      const badge = document.querySelector(`.sidebar-count-badge[data-dept="${dept}"]`);
+      if (badge) {
+        const list = tasksByDept[dept] || [];
+        const unlocked = list.filter(t => t.is_unlocked).length;
+        badge.textContent = `${unlocked}/${list.length}`;
+      }
+    });
+  }
+
+  function renderAdminDeptTasks(dept) {
+    currentDept = dept;
+    document.querySelectorAll('.sidebar-btn[data-dept]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-dept') === dept);
+    });
+
+    document.getElementById('admin-dept-title').innerHTML = `<span class="gold-accent">${escapeHtml(dept)}</span> TASKS`;
+    const tasks = tasksByDept[dept] || [];
+    const unlockedCount = tasks.filter(t => t.is_unlocked).length;
+    document.getElementById('admin-dept-stats').innerHTML = `<strong>${unlockedCount}</strong> Unlocked &middot; <strong>${tasks.length}</strong> Total Tasks`;
+
+    const container = document.getElementById('admin-tasks-list');
+    if (tasks.length === 0) {
+      container.innerHTML = `
+        <div class="handbook-empty-state">
+          <div class="empty-state-title">No Tasks in ${escapeHtml(dept)}</div>
+          <p class="empty-state-desc">Click "+ Create New Task" above to publish the first engineering module in this domain.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = tasks.map(t => {
+      const numPad = String(t.task_number || 1).padStart(2, '0');
+      const linkCount = (t.links || []).length;
+      const photoCount = (t.photos || []).length;
+      const badge = t.is_unlocked
+        ? `<span class="badge-status unlocked">UNLOCKED</span>`
+        : `<span class="badge-status locked">LOCKED</span>`;
+
+      return `
+        <div class="admin-task-row-card">
+          <div class="admin-task-row-meta">
+            <div class="admin-task-row-top">
+              <span class="task-num-badge">#${numPad}</span>
+              <strong style="font-family:var(--font-racing); font-size:1.12rem; letter-spacing:0.04em; color:#fff; text-transform:uppercase;">${escapeHtml(t.title)}</strong>
+              ${badge}
+            </div>
+            <div class="admin-task-row-sub">
+              <span>${linkCount} Named Link${linkCount === 1 ? '' : 's'}</span>
+              <span>&middot;</span>
+              <span>${photoCount} Photo${photoCount === 1 ? '' : 's'} Attached</span>
+            </div>
+          </div>
+          <div class="admin-task-row-actions">
+            <button type="button" class="admin-btn-sm" onclick="toggleTaskUnlock('${escapeHtml(t.id)}')">
+              ${t.is_unlocked ? 'Lock' : 'Unlock'}
+            </button>
+            <button type="button" class="admin-btn-sm" onclick="openTaskModal('${escapeHtml(t.id)}')">
+              Edit
+            </button>
+            <button type="button" class="admin-btn-sm danger" onclick="handleDeleteTask('${escapeHtml(t.id)}')">
+              Delete
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.querySelectorAll('.sidebar-btn[data-dept]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dept = btn.getAttribute('data-dept');
+      if (dept) renderAdminDeptTasks(dept);
+    });
+  });
+
+  // ── Quick Lock / Unlock & Delete ───────────────────────────
+  window.toggleTaskUnlock = async function (taskId) {
+    const task = allTasks.find(t => String(t.id) === String(taskId));
+    if (!task) return;
+    try {
+      await Store.saveTask({ ...task, is_unlocked: !task.is_unlocked }, loggedUser);
+      await loadTasks();
+    } catch (err) {
+      alert('Error updating task status: ' + err.message);
+    }
+  };
+
+  window.handleDeleteTask = async function (taskId) {
+    const task = allTasks.find(t => String(t.id) === String(taskId));
+    if (!task) return;
+    if (!confirm(`Delete task "#${task.task_number} ${task.title}" from ${task.department}?`)) return;
+    try {
+      await Store.deleteTask(taskId, loggedUser);
+      await loadTasks();
+    } catch (err) {
+      alert('Error deleting task: ' + err.message);
+    }
+  };
+
+  // ── Task Editor Modal (Create & Edit) ──────────────────────
+  window.openTaskModal = function (taskId) {
+    const modal = document.getElementById('task-editor-modal');
+    const heading = document.getElementById('task-modal-heading');
+
+    if (taskId) {
+      const task = allTasks.find(t => String(t.id) === String(taskId));
+      if (!task) return;
+      heading.textContent = 'Edit Engineering Task';
+      document.getElementById('edit-task-id').value = task.id;
+      document.getElementById('edit-task-seedkey').value = task.seedKey || '';
+      document.getElementById('edit-task-dept').value = task.department;
+      document.getElementById('edit-task-num').value = task.task_number || 1;
+      document.getElementById('edit-task-title').value = task.title || '';
+      document.getElementById('edit-task-unlocked').checked = Boolean(task.is_unlocked);
+      document.getElementById('edit-task-questions').value = task.questions || '';
+      renderLinksBuilder(task.links || []);
+      modalPhotos = (task.photos || []).map(p => ({ ...p }));
+      renderPhotosBuilder();
+    } else {
+      const existing = tasksByDept[currentDept] || [];
+      const nextNum = existing.length > 0 ? Math.max(...existing.map(t => t.task_number || 0)) + 1 : 1;
+      heading.textContent = `Create Task in ${currentDept}`;
+      document.getElementById('edit-task-id').value = '';
+      document.getElementById('edit-task-seedkey').value = '';
+      document.getElementById('edit-task-dept').value = currentDept;
+      document.getElementById('edit-task-num').value = nextNum;
+      document.getElementById('edit-task-title').value = '';
+      document.getElementById('edit-task-unlocked').checked = true;
+      document.getElementById('edit-task-questions').value = '';
+      renderLinksBuilder([{ name: '', url: '' }]);
+      modalPhotos = [];
+      renderPhotosBuilder();
+    }
+
+    document.getElementById('photo-upload-status').style.display = 'none';
+    modal.style.display = 'flex';
+  };
+
+  window.closeTaskModal = function () {
+    document.getElementById('task-editor-modal').style.display = 'none';
+  };
+
+  // ── Named Reference Links Builder ──────────────────────────
+  function renderLinksBuilder(links) {
+    const container = document.getElementById('links-builder-container');
+    container.innerHTML = '';
+    if (!links || links.length === 0) {
+      container.innerHTML = '<div style="font-size:0.8rem; color:var(--color-text-dim); font-style:italic;">No links attached yet. Click "+ Add Reference Link".</div>';
+      return;
+    }
+    links.forEach(l => appendLinkRowElement(l.name || '', l.url || ''));
+  }
+
+  function appendLinkRowElement(nameVal, urlVal) {
+    const container = document.getElementById('links-builder-container');
+    if (container.querySelector('div[style*="italic"]')) {
+      container.innerHTML = '';
+    }
+    const row = document.createElement('div');
+    row.className = 'admin-link-row';
+    row.innerHTML = `
+      <input type="text" class="admin-input link-name-input" placeholder="Link Name (e.g., ANSYS Guide)" value="${escapeHtml(nameVal)}" />
+      <input type="text" class="admin-input link-url-input" placeholder="https://..." value="${escapeHtml(urlVal)}" />
+      <button type="button" class="admin-btn-sm danger" onclick="this.parentElement.remove()" title="Remove Link">&times;</button>
+    `;
+    container.appendChild(row);
+  }
+
+  window.addLinkRow = function () {
+    appendLinkRowElement('', '');
+  };
+
+  // ── Photo Attachments Builder & Compression ────────────────
+  function renderPhotosBuilder() {
+    const container = document.getElementById('photos-builder-container');
+    if (!modalPhotos || modalPhotos.length === 0) {
+      container.innerHTML = '<div style="grid-column:1/-1; font-size:0.8rem; color:var(--color-text-dim); font-style:italic;">No photos attached yet. Upload files or take a photo.</div>';
+      return;
+    }
+
+    container.innerHTML = modalPhotos.map((p, idx) => `
+      <div class="admin-photo-edit-card">
+        <button type="button" class="admin-photo-remove-btn" onclick="removeModalPhoto(${idx})" title="Remove photo">&times;</button>
+        <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.name)}" />
+        <div class="admin-photo-edit-footer">
+          <input type="text" class="admin-input" style="padding:0.35rem 0.5rem; font-size:0.74rem;" value="${escapeHtml(p.name)}" placeholder="Photo label..." onchange="updateModalPhotoName(${idx}, this.value)" />
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.removeModalPhoto = function (idx) {
+    modalPhotos.splice(idx, 1);
+    renderPhotosBuilder();
+  };
+
+  window.updateModalPhotoName = function (idx, val) {
+    if (modalPhotos[idx]) modalPhotos[idx].name = val.trim() || `Photo ${idx + 1}`;
+  };
+
+  window.handlePhotoFilesSelected = async function (input) {
+    const files = Array.from(input.files || []);
+    if (files.length === 0) return;
+
+    const status = document.getElementById('photo-upload-status');
+    status.style.display = 'block';
+    status.textContent = `Compressing and attaching ${files.length} photo(s)...`;
+
+    for (const file of files) {
+      try {
+        const photoObj = await Store.processTaskPhoto(file);
+        modalPhotos.push(photoObj);
+      } catch (err) {
+        console.error('Photo attachment error:', err);
+        alert('Could not process ' + file.name + ': ' + err.message);
+      }
+    }
+
+    input.value = '';
+    status.textContent = `✓ Attached ${files.length} photo(s) cleanly.`;
+    setTimeout(() => { status.style.display = 'none'; }, 2500);
+    renderPhotosBuilder();
+  };
+
+  // ── Camera Capture Controls ────────────────────────────────
+  let camStream = null;
+  let camFacing = 'environment';
+  let capturedBlob = null;
+
+  window.openAdminCamera = async function () {
+    const modal = document.getElementById('admin-camera-modal');
+    const preview = document.getElementById('admin-cam-preview');
+    const video = document.getElementById('admin-cam-video');
+    preview.style.display = 'none';
+    video.style.display = 'block';
+    document.getElementById('admin-cam-shutter-group').style.display = 'block';
+    document.getElementById('admin-cam-review-group').style.display = 'none';
+    capturedBlob = null;
+    modal.style.display = 'flex';
+    await startAdminCamStream();
+  };
+
+  async function startAdminCamStream() {
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    const video = document.getElementById('admin-cam-video');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('No camera API');
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacing } }, audio: false });
+      video.srcObject = camStream;
+      await video.play();
+    } catch (err) {
+      closeAdminCamera();
+      document.getElementById('photo-cam-fallback').click();
+    }
+  }
+
+  window.flipAdminCamera = function () {
+    camFacing = camFacing === 'environment' ? 'user' : 'environment';
+    startAdminCamStream();
+  };
+
+  window.snapAdminPhoto = function () {
+    const video = document.getElementById('admin-cam-video');
+    const canvas = document.getElementById('admin-cam-canvas');
+    const preview = document.getElementById('admin-cam-preview');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(blob => {
+      capturedBlob = blob;
+      preview.src = canvas.toDataURL('image/jpeg', 0.9);
+      video.style.display = 'none';
+      preview.style.display = 'block';
+      document.getElementById('admin-cam-shutter-group').style.display = 'none';
+      document.getElementById('admin-cam-review-group').style.display = 'flex';
+    }, 'image/jpeg', 0.9);
+  };
+
+  window.retakeAdminPhoto = function () {
+    capturedBlob = null;
+    document.getElementById('admin-cam-preview').style.display = 'none';
+    document.getElementById('admin-cam-video').style.display = 'block';
+    document.getElementById('admin-cam-shutter-group').style.display = 'block';
+    document.getElementById('admin-cam-review-group').style.display = 'none';
+  };
+
+  window.confirmAdminPhoto = async function () {
+    if (!capturedBlob) return;
+    const file = new File([capturedBlob], `camera_${Date.now()}.jpg`, { type: 'image/jpeg' });
+    closeAdminCamera();
+    const photoObj = await Store.processTaskPhoto(file);
+    modalPhotos.push(photoObj);
+    renderPhotosBuilder();
+  };
+
+  window.closeAdminCamera = function () {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    document.getElementById('admin-camera-modal').style.display = 'none';
+  };
+
+  // ── Save Task Form Submission ──────────────────────────────
+  window.handleSaveTask = async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-task');
+    btn.disabled = true;
+    btn.textContent = 'Saving Task...';
+
+    const linkRows = Array.from(document.querySelectorAll('#links-builder-container .admin-link-row'));
+    const collectedLinks = linkRows.map(row => {
+      const name = row.querySelector('.link-name-input').value.trim();
+      const rawUrl = row.querySelector('.link-url-input').value.trim();
+      const url = Store.safeHttpUrl(rawUrl);
+      return rawUrl ? { name: name || rawUrl, url } : null;
+    }).filter(Boolean);
+
+    const payload = {
+      id: document.getElementById('edit-task-id').value.trim() || undefined,
+      seedKey: document.getElementById('edit-task-seedkey').value.trim() || '',
+      department: document.getElementById('edit-task-dept').value,
+      task_number: parseInt(document.getElementById('edit-task-num').value, 10) || 1,
+      title: document.getElementById('edit-task-title').value.trim(),
+      is_unlocked: document.getElementById('edit-task-unlocked').checked,
+      questions: document.getElementById('edit-task-questions').value,
+      links: collectedLinks,
+      photos: modalPhotos
+    };
+
+    try {
+      await Store.saveTask(payload, loggedUser);
+      currentDept = payload.department;
+      closeTaskModal();
+      await loadTasks();
+    } catch (err) {
+      alert('Failed to save task: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Task';
+    }
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAdminCamera();
+      closeTaskModal();
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadRulebooks();
+    loadTasks();
+  });
+</script>
+
+<!-- ── SERVICE WORKER REGISTRATION (PWA) ────────────────── -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>

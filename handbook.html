@@ -192,6 +192,21 @@
     <!-- ── RIGHT COLUMN: MAIN CONTENT AREA ─────────────── -->
     <section class="handbook-content-area" aria-label="Handbook Content">
 
+      <!-- ADMIN ONLY: Connected Task & Rulebook Studio Launcher (Hidden for normal team members) -->
+      <div class="handbook-admin-bar" id="handbook-admin-bar" style="display: none;">
+        <div class="handbook-admin-bar-info">
+          <span class="admin-badge-pill">ADMIN ACCESS</span>
+          <span class="admin-bar-text">Create or edit domain tasks, attach named references &amp; photos, or update official rulebook URLs.</span>
+        </div>
+        <a href="handbook-admin.html" class="btn-rulebook-web">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+          <span>Manage Tasks &amp; Rulebooks</span>
+        </a>
+      </div>
+
       <!-- 1. OFFICIAL COMPETITION RULEBOOKS (FSG & FORMULA BHARAT) -->
       <div class="rulebooks-grid" id="rulebooks-container">
         
@@ -222,10 +237,6 @@
                 </svg>
                 <span>Open Hosted Webpage</span>
               </a>
-              <button type="button" class="btn-rulebook-config" onclick="openLinkConfigModal('fsg')" title="Edit hosted webpage URL">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                <span>Edit Link</span>
-              </button>
             </div>
           </div>
         </article>
@@ -257,10 +268,6 @@
                 </svg>
                 <span>Open Hosted Webpage</span>
               </a>
-              <button type="button" class="btn-rulebook-config" onclick="openLinkConfigModal('formulaBharat')" title="Edit hosted webpage URL">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                <span>Edit Link</span>
-              </button>
             </div>
           </div>
         </article>
@@ -289,41 +296,15 @@
   </div>
 </main>
 
-<!-- ── RULEBOOK LINK CONFIGURATION MODAL ────────────────── -->
-<div class="modal-overlay" id="rulebook-config-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:1.5rem;">
-  <div class="modal-card" style="background:var(--color-bg-surface); border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:540px; width:100%; box-shadow:0 15px 45px rgba(0,0,0,0.8); overflow:hidden;">
-    <div style="background:linear-gradient(90deg, var(--color-gold-primary), #ffd700); height:3px;"></div>
-    <div style="padding:1.5rem 1.8rem;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-        <h3 id="modal-rulebook-title" style="font-family:var(--font-racing); font-size:1.3rem; color:#ffffff; letter-spacing:0.06em; margin:0;">
-          CONFIGURE RULEBOOK LINK
-        </h3>
-        <button onclick="closeLinkConfigModal()" type="button" style="background:none; border:none; color:var(--color-text-dim); font-size:1.4rem; cursor:pointer; line-height:1;">&times;</button>
-      </div>
-      
-      <p style="font-size:0.83rem; color:var(--color-text-muted); line-height:1.5; margin-bottom:1.2rem;">
-        Set the official hosted webpage URL and direct PDF link for this rulebook. Changes apply live and persist across sessions.
-      </p>
-
-      <form id="form-rulebook-config" onsubmit="saveRulebookLink(event)">
-        <input type="hidden" id="cfg-rulebook-key" value="fsg" />
-        
-        <div style="margin-bottom:1.4rem;">
-          <label style="display:block; font-family:var(--font-tech); font-size:0.7rem; color:var(--color-gold-bright); text-transform:uppercase; margin-bottom:0.4rem;">
-            Hosted Webpage URL
-          </label>
-          <input type="url" id="cfg-webpage-url" required placeholder="https://..." style="width:100%; height:42px; background:var(--color-bg-panel); border:1px solid var(--color-border-subtle); color:#fff; padding:0 0.8rem; font-size:0.88rem; border-radius:var(--radius-sharp); font-family:var(--font-mono); outline:none;" />
-        </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:0.8rem;">
-          <button type="button" onclick="closeLinkConfigModal()" style="padding:0.6rem 1.2rem; background:transparent; border:1px solid var(--color-border-subtle); color:var(--color-text-muted); cursor:pointer; font-family:var(--font-racing); border-radius:var(--radius-sharp);">
-            CANCEL
-          </button>
-          <button type="submit" class="btn-rulebook-web" style="padding:0.6rem 1.4rem; border:none;">
-            SAVE &amp; APPLY
-          </button>
-        </div>
-      </form>
+<!-- ── PHOTO LIGHTBOX MODAL ───────────────────────────────── -->
+<div class="photo-lightbox-overlay" id="photo-lightbox-modal" style="display: none;" onclick="if(event.target === this) closePhotoLightbox()">
+  <div class="photo-lightbox-card">
+    <div class="photo-lightbox-header">
+      <span id="lightbox-photo-title">Engineering Reference Photo</span>
+      <button type="button" class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Close photo preview">&times;</button>
+    </div>
+    <div class="photo-lightbox-body">
+      <img id="lightbox-photo-img" src="" alt="Reference Diagram" />
     </div>
   </div>
 </div>
@@ -359,13 +340,20 @@
     document.getElementById('js-year').textContent = new Date().getFullYear();
   }
 
+  // Reveal Admin Studio launcher strictly when logged in as 'admin'
+  if (loggedUser && loggedUser.toLowerCase() === 'admin') {
+    const adminBar = document.getElementById('handbook-admin-bar');
+    if (adminBar) adminBar.style.display = 'flex';
+  }
+
   function logout() {
     sessionStorage.clear();
     window.location.href = 'index.html';
   }
 </script>
 
-<!-- ── HANDBOOK LOGIC ───────────────────────────────────── -->
+<!-- ── HANDBOOK STORE & LOGIC ───────────────────────────── -->
+<script src="handbook-store.js"></script>
 <script src="handbook.js"></script>
 
 <!-- ── SERVICE WORKER REGISTRATION (PWA) ────────────────── -->

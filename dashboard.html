@@ -1041,7 +1041,7 @@
 
         if (error) throw error;
         if (data && data.length > 0) {
-          const items = data.filter(raw => raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
+          const items = data.filter(raw => !String(raw.system || '').startsWith('__')).map(raw => normalizeItem(raw, localMap));
           renderInventoryFeed(items);
           renderRestockingFeed(items);
           return;
@@ -1052,7 +1052,7 @@
     }
 
     // Fallback: render local items
-    const fallbackItems = localRawItems.filter(raw => raw.system !== '__AUDIT_SYSTEM__').map(raw => normalizeItem(raw, localMap));
+    const fallbackItems = localRawItems.filter(raw => !String(raw.system || '').startsWith('__')).map(raw => normalizeItem(raw, localMap));
     renderInventoryFeed(fallbackItems);
     renderRestockingFeed(fallbackItems);
   }
