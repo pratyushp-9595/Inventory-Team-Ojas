@@ -24,8 +24,10 @@
 
   const TASK_SYSTEM_TAG = '__HANDBOOK_TASK__';
   const RULEBOOK_SYSTEM_TAG = '__RULEBOOK_CONFIG__';
+  const COMPLETION_SYSTEM_TAG = '__HANDBOOK_COMPLETION__';
   const LOCAL_TASKS_KEY = 'ojas_handbook_tasks_v2';
   const LOCAL_RULEBOOKS_KEY = 'ojas_rulebooks_override';
+  const LOCAL_COMPLETIONS_KEY = 'ojas_handbook_completions_v1';
 
   const DEFAULT_RULEBOOKS = {
     fsg: {
@@ -600,11 +602,22 @@
         if (match) targetId = match.id;
       }
       if (targetId) {
+        let seedKey = '';
+        try {
+          const { data: existingRow } = await client
+            .from('items')
+            .select('condition')
+            .eq('id', targetId)
+            .maybeSingle();
+          if (existingRow && existingRow.condition) seedKey = existingRow.condition;
+        } catch (e) {}
+
         const { error } = await client
           .from('items')
           .delete()
           .eq('id', targetId);
         if (error) throw error;
+        await clearTaskCompletions({ id: targetId, seedKey });
       }
       await fetchTasks();
       return;
@@ -612,6 +625,201 @@
 
     const current = (readLocalTasks() || getDefaultTasks()).filter(t => t.id !== taskId);
     writeLocalTasks(current);
+  }
+
+  // ── Task Completions (Per-Member Checkboxes) ───────────────
+  function getTaskKey(task) {
+    if (!task) return '';
+    if (typeof task === 'string') return task;
+    return task.seedKey ? String(task.seedKey) : String(task.id || '');
+  }
+
+  function readLocalCompletions() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_COMPLETIONS_KEY) || '{}');
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const cleaned = {};
+      Object.keys(raw).forEach(k => {
+        if (!Array.isArray(raw[k])) return;
+        const list = raw[k].filter(entry => {
+          const uk = String((entry && (entry.userKey || entry.username)) || '').trim().toLowerCase();
+          return uk && uk !== 'admin';
+        });
+        if (list.length > 0) cleaned[k] = list;
+      });
+      return cleaned;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeLocalCompletions(map) {
+    try {
+      localStorage.setItem(LOCAL_COMPLETIONS_KEY, JSON.stringify(map || {}));
+    } catch (e) {
+      console.warn('[HandbookStore] Completion cache write warning:', e);
+    }
+  }
+
+  async function fetchCompletions() {
+    const client = getSupabase();
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('items')
+          .select('*')
+          .eq('system', COMPLETION_SYSTEM_TAG)
+          .eq('status', 'completed')
+          .order('updated_at', { ascending: false });
+
+        if (!error && Array.isArray(data)) {
+          const map = {};
+          const seen = new Set();
+
+          data.forEach(row => {
+            let meta = {};
+            if (row.notes && typeof row.notes === 'string' && row.notes.trim().startsWith('{')) {
+              try { meta = JSON.parse(row.notes); } catch (e) {}
+            }
+            const taskKey = String(meta.taskKey || row.condition || meta.taskId || '').trim();
+            const username = String(meta.username || row.created_by || row.subsystem || '').trim();
+            const userKey = username.toLowerCase();
+            if (!taskKey || !userKey || userKey === 'admin') return;
+
+            const dedupKey = `${taskKey}::${userKey}`;
+            if (seen.has(dedupKey)) return;
+            seen.add(dedupKey);
+
+            if (!map[taskKey]) map[taskKey] = [];
+            map[taskKey].push({
+              username,
+              userKey,
+              department: meta.department || row.location || '',
+              completedAt: meta.completedAt || row.updated_at || row.created_at || ''
+            });
+          });
+
+          writeLocalCompletions(map);
+          return { completions: map, source: 'supabase' };
+        }
+      } catch (err) {
+        console.warn('[HandbookStore] Cloud completions fetch warning:', err);
+      }
+    }
+
+    return { completions: readLocalCompletions(), source: 'local' };
+  }
+
+  async function setTaskCompletion(task, username, isCompleted) {
+    const taskKey = getTaskKey(task);
+    const displayUser = String(username || '').trim();
+    const userKey = displayUser.toLowerCase();
+    if (!taskKey || !userKey) {
+      throw new Error('Missing task or user identity.');
+    }
+    if (userKey === 'admin') {
+      return readLocalCompletions();
+    }
+
+    const nowIso = new Date().toISOString();
+    const department = task && task.department ? normalizeDepartment(task.department) : '';
+
+    // Update local cache immediately
+    const localMap = readLocalCompletions();
+    const list = Array.isArray(localMap[taskKey]) ? [...localMap[taskKey]] : [];
+    const filtered = list.filter(entry => String(entry.userKey || entry.username || '').toLowerCase() !== userKey);
+    if (isCompleted) {
+      filtered.unshift({
+        username: displayUser,
+        userKey,
+        department,
+        completedAt: nowIso
+      });
+    }
+    if (filtered.length > 0) {
+      localMap[taskKey] = filtered;
+    } else {
+      delete localMap[taskKey];
+    }
+    writeLocalCompletions(localMap);
+
+    // Sync with Supabase items table
+    const client = getSupabase();
+    if (client) {
+      if (isCompleted) {
+        const { data: existing, error: selErr } = await client
+          .from('items')
+          .select('id')
+          .eq('system', COMPLETION_SYSTEM_TAG)
+          .eq('condition', taskKey)
+          .eq('subsystem', userKey)
+          .limit(1);
+
+        if (selErr) throw selErr;
+
+        const rowPayload = {
+          name: '__TASK_COMPLETION__',
+          system: COMPLETION_SYSTEM_TAG,
+          subsystem: userKey,
+          quantity: 1,
+          status: 'completed',
+          location: department || 'HANDBOOK',
+          condition: taskKey,
+          image_url: '',
+          notes: JSON.stringify({
+            taskKey,
+            taskId: task && task.id ? task.id : taskKey,
+            username: displayUser,
+            department,
+            completedAt: nowIso
+          }),
+          updated_at: nowIso
+        };
+
+        if (Array.isArray(existing) && existing.length > 0) {
+          const { error: updErr } = await client
+            .from('items')
+            .update(rowPayload)
+            .eq('id', existing[0].id);
+          if (updErr) throw updErr;
+        } else {
+          const { error: insErr } = await client
+            .from('items')
+            .insert([{ ...rowPayload, created_by: displayUser }]);
+          if (insErr) throw insErr;
+        }
+      } else {
+        const { error: delErr } = await client
+          .from('items')
+          .delete()
+          .eq('system', COMPLETION_SYSTEM_TAG)
+          .eq('condition', taskKey)
+          .eq('subsystem', userKey);
+        if (delErr) throw delErr;
+      }
+    }
+
+    return localMap;
+  }
+
+  async function clearTaskCompletions(task) {
+    const taskKey = getTaskKey(task);
+    if (!taskKey) return;
+
+    const localMap = readLocalCompletions();
+    delete localMap[taskKey];
+    writeLocalCompletions(localMap);
+
+    const client = getSupabase();
+    if (client) {
+      try {
+        await client
+          .from('items')
+          .delete()
+          .eq('system', COMPLETION_SYSTEM_TAG)
+          .eq('condition', taskKey);
+      } catch (e) {}
+    }
   }
 
   // ── Rulebook Links Config (Cloud + Local + config.js) ──────
@@ -820,14 +1028,19 @@
     DEPARTMENTS,
     TASK_SYSTEM_TAG,
     RULEBOOK_SYSTEM_TAG,
+    COMPLETION_SYSTEM_TAG,
     escapeHtml,
     safeHttpUrl,
     normalizeDepartment,
     normalizeLinks,
     normalizePhotos,
+    getTaskKey,
     fetchTasks,
     saveTask,
     deleteTask,
+    fetchCompletions,
+    setTaskCompletion,
+    clearTaskCompletions,
     getLocalRulebookConfig,
     fetchRulebookConfig,
     saveRulebookConfig,

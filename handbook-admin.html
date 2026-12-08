@@ -183,9 +183,14 @@
           <div class="section-stats-pill" id="admin-dept-stats" style="margin-top:0.4rem;">Loading...</div>
         </div>
 
-        <button type="button" class="btn-rulebook-web" onclick="openTaskModal(null)">
-          + Create New Task
-        </button>
+        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+          <button type="button" class="admin-btn-sm" onclick="loadTasks()" title="Refresh member completion counts">
+            &#8635; Refresh Counts
+          </button>
+          <button type="button" class="btn-rulebook-web" onclick="openTaskModal(null)">
+            + Create New Task
+          </button>
+        </div>
       </div>
 
       <!-- 3. TASK MANAGEMENT LIST -->
@@ -295,6 +300,37 @@
   </div>
 </div>
 
+<!-- ── TASK COMPLETIONS MODAL (ADMIN TRACKING) ────────── -->
+<div class="modal-overlay" id="task-completions-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(6px); z-index:9910; align-items:center; justify-content:center; padding:1.5rem;" onclick="if(event.target === this) closeCompletionsModal()">
+  <div class="modal-card" style="background:var(--color-bg-surface); border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:540px; width:100%; box-shadow:0 20px 55px rgba(0,0,0,0.9); overflow:hidden;">
+    <div style="background:linear-gradient(90deg, var(--color-gold-primary), #ffd700); height:3px;"></div>
+    <div style="padding:1.4rem 1.6rem;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:0.9rem;">
+        <div>
+          <div class="rulebook-eyebrow" style="margin-bottom:0.25rem;">MEMBER COMPLETION TRACKER</div>
+          <h3 id="comp-modal-title" style="font-family:var(--font-racing); font-size:1.3rem; color:#ffffff; letter-spacing:0.05em; margin:0; text-transform:uppercase;">
+            Task Completions
+          </h3>
+        </div>
+        <button onclick="closeCompletionsModal()" type="button" style="background:none; border:none; color:var(--color-text-dim); font-size:1.6rem; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+
+      <div id="comp-modal-summary" class="section-stats-pill" style="margin-bottom:1rem;">0 Members Completed</div>
+
+      <div id="comp-modal-list" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1.2rem;">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+        <button type="button" id="btn-reset-task-completions" class="admin-btn-sm danger" onclick="handleResetTaskCompletions()">
+          Reset Checkboxes for Task
+        </button>
+        <button type="button" class="admin-btn-sm" onclick="closeCompletionsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ── CAMERA CAPTURE MODAL ────────────────────────────── -->
 <div class="modal-overlay" id="admin-camera-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:9999; align-items:center; justify-content:center; padding:1rem;">
   <div style="background:var(--color-bg-surface); border:1px solid var(--color-gold-primary); border-radius:var(--radius-sharp); max-width:520px; width:100%; overflow:hidden;">
@@ -354,7 +390,21 @@
   let currentDept = 'Vehicle Dynamics';
   let allTasks = [];
   let tasksByDept = {};
+  let completionsByTask = {};
   let modalPhotos = [];
+  let activeCompletionTaskId = null;
+
+  function getTotalMemberCount() {
+    if (typeof SITE_CONFIG !== 'undefined' && SITE_CONFIG.users) {
+      return Object.keys(SITE_CONFIG.users).filter(u => u.toLowerCase() !== 'admin').length;
+    }
+    return 0;
+  }
+
+  function getTaskCompletions(task) {
+    const key = Store.getTaskKey(task);
+    return completionsByTask[key] || [];
+  }
 
   function escapeHtml(s) { return Store.escapeHtml(s); }
 
@@ -403,10 +453,14 @@
     }
   };
 
-  // ── Load & Render Tasks by Domain ──────────────────────────
+  // ── Load & Render Tasks + Completions by Domain ───────────
   async function loadTasks() {
-    const res = await Store.fetchTasks();
+    const [res, compRes] = await Promise.all([
+      Store.fetchTasks(),
+      Store.fetchCompletions()
+    ]);
     allTasks = res.tasks || [];
+    completionsByTask = (compRes && compRes.completions) || {};
     tasksByDept = {};
     DEPARTMENTS.forEach(d => { tasksByDept[d] = []; });
 
@@ -444,7 +498,11 @@
     document.getElementById('admin-dept-title').innerHTML = `<span class="gold-accent">${escapeHtml(dept)}</span> TASKS`;
     const tasks = tasksByDept[dept] || [];
     const unlockedCount = tasks.filter(t => t.is_unlocked).length;
-    document.getElementById('admin-dept-stats').innerHTML = `<strong>${unlockedCount}</strong> Unlocked &middot; <strong>${tasks.length}</strong> Total Tasks`;
+    const totalCheckoffs = tasks.reduce((sum, t) => sum + getTaskCompletions(t).length, 0);
+    const totalTeamMembers = getTotalMemberCount();
+
+    document.getElementById('admin-dept-stats').innerHTML =
+      `<strong>${unlockedCount}</strong> Unlocked &middot; <strong>${tasks.length}</strong> Total Tasks &middot; <strong>${totalCheckoffs}</strong> Member Check-off${totalCheckoffs === 1 ? '' : 's'}`;
 
     const container = document.getElementById('admin-tasks-list');
     if (tasks.length === 0) {
@@ -461,34 +519,71 @@
       const numPad = String(t.task_number || 1).padStart(2, '0');
       const linkCount = (t.links || []).length;
       const photoCount = (t.photos || []).length;
+      const compList = getTaskCompletions(t);
+      const compCount = compList.length;
+      const ratioText = totalTeamMembers > 0 ? `${compCount} / ${totalTeamMembers}` : `${compCount}`;
+
       const badge = t.is_unlocked
         ? `<span class="badge-status unlocked">UNLOCKED</span>`
         : `<span class="badge-status locked">LOCKED</span>`;
 
+      const completionPill = `
+        <button type="button" class="admin-comp-pill ${compCount > 0 ? 'has-completions' : ''}" onclick="openCompletionsModal('${escapeHtml(t.id)}')" title="View members who completed this task">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 11 12 14 22 4"></polyline>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span><strong>${ratioText}</strong> Completed</span>
+        </button>
+      `;
+
+      const memberChipsHtml = compList.length > 0
+        ? compList.map(entry => {
+            let tip = entry.username;
+            if (entry.completedAt) {
+              try {
+                const d = new Date(entry.completedAt);
+                if (!isNaN(d.getTime())) {
+                  tip += ' — ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                }
+              } catch (e) {}
+            }
+            return `<span class="admin-member-chip" title="${escapeHtml(tip)}"><span class="user-pill-dot"></span>${escapeHtml(entry.username)}</span>`;
+          }).join('')
+        : `<span class="admin-member-empty">No members have checked off this task yet.</span>`;
+
       return `
-        <div class="admin-task-row-card">
-          <div class="admin-task-row-meta">
-            <div class="admin-task-row-top">
-              <span class="task-num-badge">#${numPad}</span>
-              <strong style="font-family:var(--font-racing); font-size:1.12rem; letter-spacing:0.04em; color:#fff; text-transform:uppercase;">${escapeHtml(t.title)}</strong>
-              ${badge}
+        <div class="admin-task-row-card admin-task-row-stacked">
+          <div class="admin-task-row-header">
+            <div class="admin-task-row-meta">
+              <div class="admin-task-row-top">
+                <span class="task-num-badge">#${numPad}</span>
+                <strong style="font-family:var(--font-racing); font-size:1.12rem; letter-spacing:0.04em; color:#fff; text-transform:uppercase;">${escapeHtml(t.title)}</strong>
+                ${badge}
+                ${completionPill}
+              </div>
+              <div class="admin-task-row-sub">
+                <span>${linkCount} Named Link${linkCount === 1 ? '' : 's'}</span>
+                <span>&middot;</span>
+                <span>${photoCount} Photo${photoCount === 1 ? '' : 's'} Attached</span>
+              </div>
             </div>
-            <div class="admin-task-row-sub">
-              <span>${linkCount} Named Link${linkCount === 1 ? '' : 's'}</span>
-              <span>&middot;</span>
-              <span>${photoCount} Photo${photoCount === 1 ? '' : 's'} Attached</span>
+            <div class="admin-task-row-actions">
+              <button type="button" class="admin-btn-sm" onclick="toggleTaskUnlock('${escapeHtml(t.id)}')">
+                ${t.is_unlocked ? 'Lock' : 'Unlock'}
+              </button>
+              <button type="button" class="admin-btn-sm" onclick="openTaskModal('${escapeHtml(t.id)}')">
+                Edit
+              </button>
+              <button type="button" class="admin-btn-sm danger" onclick="handleDeleteTask('${escapeHtml(t.id)}')">
+                Delete
+              </button>
             </div>
           </div>
-          <div class="admin-task-row-actions">
-            <button type="button" class="admin-btn-sm" onclick="toggleTaskUnlock('${escapeHtml(t.id)}')">
-              ${t.is_unlocked ? 'Lock' : 'Unlock'}
-            </button>
-            <button type="button" class="admin-btn-sm" onclick="openTaskModal('${escapeHtml(t.id)}')">
-              Edit
-            </button>
-            <button type="button" class="admin-btn-sm danger" onclick="handleDeleteTask('${escapeHtml(t.id)}')">
-              Delete
-            </button>
+
+          <div class="admin-completed-members-strip">
+            <span class="admin-completed-strip-label">Completed By (${compCount}):</span>
+            <div class="admin-completed-chips-list">${memberChipsHtml}</div>
           </div>
         </div>
       `;
@@ -770,10 +865,75 @@
     }
   };
 
+  // ── Completions Detail Modal (Admin Inspection) ────────────
+  window.openCompletionsModal = function (taskId) {
+    const task = allTasks.find(t => String(t.id) === String(taskId));
+    if (!task) return;
+    activeCompletionTaskId = task.id;
+
+    const compList = getTaskCompletions(task);
+    const totalTeam = getTotalMemberCount();
+    const numPad = String(task.task_number || 1).padStart(2, '0');
+
+    document.getElementById('comp-modal-title').textContent = `#${numPad} ${task.title}`;
+    document.getElementById('comp-modal-summary').innerHTML =
+      `<strong>${compList.length}</strong>${totalTeam > 0 ? ` of <strong>${totalTeam}</strong>` : ''} Team Member${compList.length === 1 ? '' : 's'} Completed`;
+
+    const listEl = document.getElementById('comp-modal-list');
+    const resetBtn = document.getElementById('btn-reset-task-completions');
+    if (resetBtn) resetBtn.style.display = compList.length > 0 ? 'inline-flex' : 'none';
+
+    if (compList.length === 0) {
+      listEl.innerHTML = `<div style="padding:1.2rem; text-align:center; color:var(--color-text-dim); font-size:0.84rem; border:1px dashed var(--color-border-subtle); border-radius:var(--radius-sharp);">No team members have ticked this task yet.</div>`;
+    } else {
+      listEl.innerHTML = compList.map(entry => {
+        let formattedTime = 'Completed';
+        if (entry.completedAt) {
+          try {
+            const d = new Date(entry.completedAt);
+            if (!isNaN(d.getTime())) {
+              formattedTime = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+          } catch (e) {}
+        }
+        return `
+          <div class="admin-comp-member-row">
+            <span class="admin-comp-member-name">
+              <span class="user-pill-dot"></span>
+              <strong>${escapeHtml(entry.username)}</strong>
+            </span>
+            <span class="admin-comp-member-time">${escapeHtml(formattedTime)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('task-completions-modal').style.display = 'flex';
+  };
+
+  window.closeCompletionsModal = function () {
+    document.getElementById('task-completions-modal').style.display = 'none';
+    activeCompletionTaskId = null;
+  };
+
+  window.handleResetTaskCompletions = async function () {
+    const task = allTasks.find(t => String(t.id) === String(activeCompletionTaskId));
+    if (!task) return;
+    if (!confirm(`Reset all member completion checkboxes for "#${task.task_number} ${task.title}"?`)) return;
+    try {
+      await Store.clearTaskCompletions(task);
+      closeCompletionsModal();
+      await loadTasks();
+    } catch (err) {
+      alert('Failed to reset completions: ' + err.message);
+    }
+  };
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeAdminCamera();
       closeTaskModal();
+      closeCompletionsModal();
     }
   });
 
@@ -787,7 +947,21 @@
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloading) {
+          reloading = true;
+          window.location.reload();
+        }
+      });
+
+      navigator.serviceWorker
+        .register('sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
     });
   }
 </script>

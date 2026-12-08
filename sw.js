@@ -2,7 +2,7 @@
 //  SERVICE WORKER — Team Ojas Racing PWA
 // ============================================================
 
-const CACHE_NAME = 'ojas-cache-v18';
+const CACHE_NAME = 'ojas-cache-v22';
 
 // Core assets to pre-cache on service worker installation
 const CORE_ASSETS = [

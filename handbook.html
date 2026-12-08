@@ -360,9 +360,19 @@
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloading) {
+          reloading = true;
+          window.location.reload();
+        }
+      });
+
       navigator.serviceWorker
-        .register('sw.js')
+        .register('sw.js', { updateViaCache: 'none' })
         .then((reg) => {
+          reg.update().catch(() => {});
           console.log('[PWA] Service Worker registered with scope:', reg.scope);
         })
         .catch((err) => {

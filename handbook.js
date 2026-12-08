@@ -26,6 +26,12 @@
   let currentDepartment = 'Vehicle Dynamics';
   let allTasks = [];
   let tasksByDept = {};
+  let completionsByTask = {};
+  let openTaskKeys = new Set();
+
+  function getCurrentUser() {
+    return String(sessionStorage.getItem('logged_in_user') || '').trim();
+  }
 
   function escapeHtml(str) {
     return Store ? Store.escapeHtml(str) : String(str || '');
@@ -35,7 +41,15 @@
     return Store ? Store.safeHttpUrl(url) : String(url || '');
   }
 
-  // ── 1. Fetch Handbook Tasks via Shared Store ───────────────
+  function isTaskCompletedByMe(task) {
+    const userKey = getCurrentUser().toLowerCase();
+    if (!userKey || !Store) return false;
+    const key = Store.getTaskKey(task);
+    const list = completionsByTask[key] || [];
+    return list.some(entry => String(entry.userKey || entry.username || '').toLowerCase() === userKey);
+  }
+
+  // ── 1. Fetch Handbook Tasks & Completions via Shared Store ──
   async function fetchHandbookTasks() {
     const tasksContainer = document.getElementById('handbook-tasks-container');
     if (tasksContainer) {
@@ -43,8 +57,12 @@
     }
 
     try {
-      const result = await Store.fetchTasks();
-      processTasks(result.tasks || []);
+      const [tasksRes, compRes] = await Promise.all([
+        Store.fetchTasks(),
+        Store.fetchCompletions()
+      ]);
+      completionsByTask = (compRes && compRes.completions) || {};
+      processTasks(tasksRes.tasks || []);
     } catch (err) {
       console.error('[Handbook] Failed to load tasks:', err);
       processTasks([]);
@@ -101,9 +119,13 @@
 
     const tasks = tasksByDept[department] || [];
     const unlockedCount = tasks.filter(t => t.is_unlocked).length;
+    const isAdminUser = getCurrentUser().toLowerCase() === 'admin';
+    const myDoneCount = tasks.filter(t => t.is_unlocked && isTaskCompletedByMe(t)).length;
 
     if (countEl) {
-      countEl.innerHTML = `<strong>${unlockedCount}</strong> of <strong>${tasks.length}</strong> Tasks Unlocked`;
+      countEl.innerHTML = isAdminUser
+        ? `<strong>${unlockedCount}</strong> of <strong>${tasks.length}</strong> Tasks Unlocked`
+        : `<strong>${unlockedCount}</strong> of <strong>${tasks.length}</strong> Unlocked &middot; <strong>${myDoneCount}</strong> Completed`;
     }
 
     document.querySelectorAll('.sidebar-btn[data-dept]').forEach(btn => {
@@ -132,7 +154,14 @@
   // ── 5. HTML Template for Task Accordion ───────────────────
   function renderTaskAccordion(task) {
     const isUnlocked = Boolean(task.is_unlocked);
+    const isAdminUser = getCurrentUser().toLowerCase() === 'admin';
+    const taskKey = Store ? Store.getTaskKey(task) : String(task.id || '');
+    const isCompleted = !isAdminUser && isUnlocked && isTaskCompletedByMe(task);
+    const isOpen = isUnlocked && openTaskKeys.has(taskKey);
+
     const lockedClass = isUnlocked ? '' : 'is-locked';
+    const completedClass = isCompleted ? 'is-completed' : '';
+    const openClass = isOpen ? 'is-open' : '';
     const taskNumFormatted = String(task.task_number || 1).padStart(2, '0');
 
     const statusBadge = isUnlocked
@@ -154,17 +183,70 @@
         </span>
       `;
 
+    const taskCompList = completionsByTask[taskKey] || [];
+
+    const headerCheckboxHtml = (!isAdminUser && isUnlocked)
+      ? `
+        <label class="task-complete-toggle ${isCompleted ? 'checked' : ''}" data-task-key="${escapeHtml(taskKey)}" title="Mark this task as completed">
+          <input type="checkbox" class="task-complete-checkbox" data-task-key="${escapeHtml(taskKey)}" ${isCompleted ? 'checked' : ''} />
+          <span class="task-complete-box" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </span>
+          <span class="task-complete-label">${isCompleted ? 'COMPLETED' : 'MARK DONE'}</span>
+        </label>
+      `
+      : (isAdminUser && taskCompList.length > 0
+          ? `<span class="admin-member-chip" title="Members who completed this task">${taskCompList.length} Completed</span>`
+          : '');
+
+    const footerCompletionBarHtml = (!isAdminUser && isUnlocked)
+      ? `
+        <div class="task-completion-bar ${isCompleted ? 'checked' : ''}">
+          <div class="task-completion-info">
+            <strong>${isCompleted ? 'Task Completed' : 'Completion Status'}</strong>
+            <span>${isCompleted ? 'You have checked off this module.' : 'Check this box once you have completed this task.'}</span>
+          </div>
+          <label class="task-complete-toggle ${isCompleted ? 'checked' : ''}" data-task-key="${escapeHtml(taskKey)}">
+            <input type="checkbox" class="task-complete-checkbox" data-task-key="${escapeHtml(taskKey)}" ${isCompleted ? 'checked' : ''} />
+            <span class="task-complete-box" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span class="task-complete-label">${isCompleted ? 'COMPLETED' : 'MARK AS COMPLETED'}</span>
+          </label>
+        </div>
+      `
+      : '';
+
     const linksHtml = renderLinksHtml(task.links);
     const photosHtml = renderPhotosHtml(task.photos);
+    const adminCompletionsHtml = isAdminUser
+      ? `
+        <div class="handbook-admin-comp-block">
+          <div class="task-block-label" style="margin-bottom:0.5rem;">
+            <span>Admin Tracking &mdash; Members Who Completed (${taskCompList.length})</span>
+          </div>
+          <div class="admin-completed-chips-list">
+            ${taskCompList.length > 0
+              ? taskCompList.map(entry => `<span class="admin-member-chip"><span class="user-pill-dot"></span>${escapeHtml(entry.username)}</span>`).join('')
+              : `<span class="admin-member-empty">No members have checked off this task yet.</span>`}
+          </div>
+        </div>
+      `
+      : '';
 
     return `
-      <article class="task-accordion-card ${lockedClass}" data-task-id="${escapeHtml(task.id || '')}" data-unlocked="${isUnlocked}">
-        <header class="task-accordion-header" role="button" tabindex="${isUnlocked ? '0' : '-1'}" aria-expanded="false">
+      <article class="task-accordion-card ${lockedClass} ${completedClass} ${openClass}" data-task-id="${escapeHtml(task.id || '')}" data-task-key="${escapeHtml(taskKey)}" data-unlocked="${isUnlocked}">
+        <header class="task-accordion-header" role="button" tabindex="${isUnlocked ? '0' : '-1'}" aria-expanded="${isOpen ? 'true' : 'false'}">
           <div class="task-header-left">
             <span class="task-num-badge">#${taskNumFormatted}</span>
             <h2 class="task-title" title="${escapeHtml(task.title || '')}">${escapeHtml(task.title || 'Untitled Task')}</h2>
           </div>
           <div class="task-header-right">
+            ${headerCheckboxHtml}
             ${statusBadge}
             <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -202,38 +284,77 @@
                 ${linksHtml}
               </div>
             </div>
+
+            ${footerCompletionBarHtml}
+            ${adminCompletionsHtml}
           </div>
         </div>
       </article>
     `;
   }
 
-  // ── 6. Accordion Interactivity & Photo Lightbox ────────────
+  // ── 6. Accordion Interactivity, Checkboxes & Photo Lightbox ─
   function attachAccordionListeners(container) {
     const cards = container.querySelectorAll('.task-accordion-card');
 
     cards.forEach(card => {
       const isUnlocked = card.getAttribute('data-unlocked') === 'true';
+      const taskKey = card.getAttribute('data-task-key') || '';
       const header = card.querySelector('.task-accordion-header');
       if (!isUnlocked) return;
 
       const toggleAccordion = () => {
         const isOpen = card.classList.contains('is-open');
-        card.classList.toggle('is-open', !isOpen);
+        const nextOpen = !isOpen;
+        card.classList.toggle('is-open', nextOpen);
+        if (nextOpen) openTaskKeys.add(taskKey);
+        else openTaskKeys.delete(taskKey);
         if (header) {
-          header.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+          header.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
         }
       };
 
       if (header) {
-        header.addEventListener('click', toggleAccordion);
+        header.addEventListener('click', (e) => {
+          if (e.target.closest('.task-complete-toggle')) return;
+          toggleAccordion();
+        });
         header.addEventListener('keydown', (e) => {
+          if (e.target.closest('.task-complete-toggle')) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             toggleAccordion();
           }
         });
       }
+    });
+
+    container.querySelectorAll('.task-complete-toggle').forEach(label => {
+      label.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    });
+
+    container.querySelectorAll('.task-complete-checkbox').forEach(checkbox => {
+      checkbox.addEventListener('change', async (e) => {
+        e.stopPropagation();
+        const taskKey = checkbox.getAttribute('data-task-key');
+        const checked = checkbox.checked;
+        const task = allTasks.find(t => Store && Store.getTaskKey(t) === taskKey);
+        if (!task) return;
+
+        checkbox.disabled = true;
+        try {
+          completionsByTask = await Store.setTaskCompletion(task, getCurrentUser(), checked);
+          renderDepartmentTasks(currentDepartment);
+        } catch (err) {
+          console.error('[Handbook] Failed to save completion state:', err);
+          alert('Could not update task completion: ' + err.message);
+          checkbox.checked = !checked;
+        } finally {
+          checkbox.disabled = false;
+        }
+      });
     });
 
     container.querySelectorAll('.task-photo-thumb-card').forEach(thumb => {
